@@ -1,0 +1,154 @@
+/* =====================================================
+   site.js - header, menu, library pages, reader, secret code
+   Needs: js/stories.js loaded first.
+   ===================================================== */
+(function () {
+  // SHA-256 of the secret code (the code itself is not stored in the page)
+  const PASS_HASH = "907e82ca0c2ae6ad966b5501f7931407f34eaefd7e93b1b028eda83d7cbbc9a0";
+  const CHAT_PAGE = "bookmarks.html";   // the hidden chat page
+
+  const body = document.body;
+  const page = body.dataset.page;              // home | category | read
+  const q = new URLSearchParams(location.search);
+  let fs = parseInt(localStorage.getItem("reader_fs") || "19", 10);
+
+  const $ = id => document.getElementById(id);
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; }
+  const catById = id => CATEGORIES.find(c => c.id === id);
+  const readUrl = (s, c) => "read.html?s=" + encodeURIComponent(s.id) + "&c=" + c;
+
+  /* ---------- header + menu ---------- */
+  const story = page === "read" ? STORIES.find(s => s.id === q.get("s")) : null;
+  const chIdx = story ? Math.max(0, Math.min(story.chapters.length - 1, parseInt(q.get("c") || "0", 10) || 0)) : 0;
+  const curCat = page === "category" ? body.dataset.cat : (story ? story.cat : null);
+
+  function buildHeader() {
+    const h = el("header", "site-header");
+    const left = el("div", "left");
+    if (page === "read" && story) {
+      const back = el("a", "back", "← " + catById(story.cat).name);
+      back.href = catById(story.cat).page;
+      left.appendChild(back);
+    } else if (page === "category") {
+      const back = el("a", "back", "← Library"); back.href = "index.html"; left.appendChild(back);
+    } else {
+      const brand = el("a", "brand", "📚 Story Library"); brand.href = "index.html"; left.appendChild(brand);
+    }
+    const btn = el("button"); btn.id = "menuBtn"; btn.textContent = "☰"; btn.setAttribute("aria-label", "Menu");
+    btn.onclick = e => { e.stopPropagation(); $("menu").classList.toggle("hidden"); };
+    h.append(left, btn);
+
+    const menu = el("div"); menu.id = "menu"; menu.className = "hidden";
+    menu.onclick = e => e.stopPropagation();
+    const link = (txt, href, cur) => { const a = el("a", "item" + (cur ? " current" : ""), txt); a.href = href; return a; };
+    menu.appendChild(link("🏠 Home", "index.html", page === "home"));
+    menu.appendChild(el("div", "label", "Shelves"));
+    CATEGORIES.forEach(c => menu.appendChild(link(c.icon + " " + c.name, c.page, c.id === curCat && page !== "read")));
+    if (story) {
+      menu.appendChild(el("hr"));
+      menu.appendChild(el("div", "label", "Chapters"));
+      story.chapters.forEach((c, i) => menu.appendChild(link((i + 1) + ". " + c.title, readUrl(story, i), i === chIdx)));
+    }
+    menu.appendChild(el("hr"));
+    const bigger = el("button", "item", "A+  Bigger text"); bigger.onclick = () => setFs(2);
+    const smaller = el("button", "item", "A-  Smaller text"); smaller.onclick = () => setFs(-2);
+    menu.append(bigger, smaller, el("hr"));
+    const keyBtn = el("button", "item", "🔑 Library code");
+    keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
+    const box = el("div"); box.id = "codeBox"; box.className = "hidden";
+    box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="Enter code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
+    menu.append(keyBtn, box);
+
+    $("top").append(h, menu);
+    $("goBtn").onclick = unlock;
+    $("pass").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
+    document.addEventListener("click", () => menu.classList.add("hidden"));
+  }
+
+  function setFs(d) {
+    fs = Math.max(14, Math.min(30, fs + d));
+    localStorage.setItem("reader_fs", fs);
+    const a = document.querySelector("article"); if (a) a.style.fontSize = fs + "px";
+  }
+
+  /* ---------- secret code ---------- */
+  async function sha256(t) {
+    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  async function unlock() {
+    const inp = $("pass");
+    if (await sha256(inp.value) === PASS_HASH) {
+      sessionStorage.setItem("unlock", "1");      // one-time pass, used (and erased) by the chat page
+      location.replace(CHAT_PAGE);
+    } else {
+      inp.value = "";
+      $("codeMsg").textContent = "Enter the correct code to see the premium story";
+    }
+  }
+
+  /* ---------- cards ---------- */
+  function card(s) {
+    const a = el("a", "card"); a.href = readUrl(s, 0);
+    a.innerHTML = s.chapters[0].art;
+    const info = el("div", "info");
+    info.append(el("b", "", s.title), el("span", "", s.blurb), el("em", "", s.chapters.length + " chapters"));
+    a.appendChild(info);
+    return a;
+  }
+
+  /* ---------- pages ---------- */
+  function renderHome() {
+    const m = $("main");
+    const hero = el("section", "hero");
+    hero.append(el("h1", "", "Story Library"), el("p", "", "Short illustrated stories in every flavour. Pick a shelf and start reading."));
+    const chips = el("div", "chips");
+    CATEGORIES.forEach(c => { const a = el("a", "chip", c.icon + " " + c.name); a.href = c.page; chips.appendChild(a); });
+    hero.appendChild(chips);
+    m.appendChild(hero);
+    CATEGORIES.forEach(c => {
+      const list = STORIES.filter(s => s.cat === c.id);
+      if (!list.length) return;
+      const head = el("div", "shelf-head");
+      head.append(el("h2", "", c.icon + " " + c.name));
+      const more = el("a", "", "See all →"); more.href = c.page; head.appendChild(more);
+      const grid = el("div", "shelf");
+      list.slice(0, 3).forEach(s => grid.appendChild(card(s)));
+      m.append(head, grid);
+    });
+  }
+
+  function renderCategory() {
+    const c = catById(curCat), m = $("main");
+    document.title = c.name + " - Story Library";
+    m.append(el("h1", "page-title", c.icon + " " + c.name), el("p", "page-sub", c.desc));
+    const grid = el("div", "shelf");
+    STORIES.filter(s => s.cat === c.id).forEach(s => grid.appendChild(card(s)));
+    m.appendChild(grid);
+  }
+
+  function renderReader() {
+    const a = $("reader");
+    if (!story) { a.innerHTML = '<div class="notfound">That story could not be found.<br><br><a href="index.html" style="color:#d2ac66">← Back to the library</a></div>'; return; }
+    const c = story.chapters[chIdx];
+    document.title = c.title + " - " + story.title;
+    a.style.fontSize = fs + "px";
+    a.appendChild(el("div", "crumb", story.title + " - Chapter " + (chIdx + 1) + " of " + story.chapters.length));
+    a.appendChild(el("h1", "", c.title));
+    const fig = el("figure", "art"); fig.innerHTML = c.art; fig.appendChild(el("figcaption", "", c.cap || "")); a.appendChild(fig);
+    c.text.forEach(t => a.appendChild(el("p", "", t)));
+    const pg = el("div", "pager");
+    const prev = el("a", chIdx === 0 ? "off" : "", "← Previous"); prev.href = chIdx === 0 ? "#" : readUrl(story, chIdx - 1);
+    const last = chIdx === story.chapters.length - 1;
+    const next = el("a", "", last ? "Back to " + catById(story.cat).name : "Next →"); next.href = last ? catById(story.cat).page : readUrl(story, chIdx + 1);
+    pg.append(prev, next); a.appendChild(pg);
+    const dots = el("div", "dots"); story.chapters.forEach((_, i) => dots.appendChild(el("i", i === chIdx ? "on" : ""))); a.appendChild(dots);
+    const bar = $("progress");
+    window.addEventListener("scroll", () => { const h = document.documentElement; bar.style.width = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight) * 100) + "%"; }, { passive: true });
+  }
+
+  buildHeader();
+  if (page === "home") renderHome();
+  else if (page === "category") renderCategory();
+  else if (page === "read") renderReader();
+})();
