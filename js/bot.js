@@ -1,10 +1,14 @@
 /* =====================================================
-   bot.js - Library Assistant (runs fully in the browser)
+   bot.js - Zorblax, the Cosmic Noodle Wizard (AI helper)
    Needs: js/stories.js loaded first.
-   It is a small helper that matches your words to the
-   stories. It is not a large AI model and needs no API key.
+   Real AI: set WORKER_URL (see worker/worker.js).
+   Without it, Zorblax still works as a simple story finder.
    ===================================================== */
 (function () {
+  // ---- SETTINGS ----
+  const BOT_NAME = "Zorblax";
+  const BOT_TAG = "Cosmic Noodle Wizard · ask me anything";
+  const WORKER_URL = "https://zorblax.vnrh2125.workers.dev";   // paste your Cloudflare Worker address here, e.g. "https://zorblax.yourname.workers.dev"
   const css = `
   #botBtn{position:fixed;right:16px;bottom:16px;z-index:60;width:58px;height:58px;border-radius:50%;border:0;cursor:pointer;font-size:26px;color:#fff;background:linear-gradient(135deg,#d2ac66,#8a6d3b);box-shadow:0 8px 24px rgba(0,0,0,.5);transition:transform .15s}
   #botBtn:hover{transform:scale(1.07)}
@@ -115,34 +119,72 @@
 
   /* ---------- UI ---------- */
   const btn = document.createElement("button");
-  btn.id = "botBtn"; btn.type = "button"; btn.textContent = "💬"; btn.setAttribute("aria-label", "Ask the library assistant");
+  btn.id = "botBtn"; btn.type = "button"; btn.textContent = "🍜"; btn.setAttribute("aria-label", "Chat with " + BOT_NAME);
   const panel = document.createElement("div");
   panel.id = "botPanel"; panel.className = "hidden";
-  panel.innerHTML = '<header><div>Library Assistant<small>Ask me for a story</small></div><button id="botClose" type="button" aria-label="Close">✕</button></header><div id="botMsgs"></div><div id="botChips"></div><form id="botForm" autocomplete="off"><input id="botIn" placeholder="What do you feel like reading?"><button id="botSend" type="submit" aria-label="Send">➤</button></form>';
+  panel.innerHTML = '<header><div>' + BOT_NAME + '<small>' + BOT_TAG + '</small></div><button id="botClose" type="button" aria-label="Close">✕</button></header><div id="botMsgs"></div><div id="botChips"></div><form id="botForm" autocomplete="off"><input id="botIn" placeholder="Ask Zorblax anything..."><button id="botSend" type="submit" aria-label="Send">➤</button></form>';
   document.body.append(btn, panel);
 
   const msgs = panel.querySelector("#botMsgs"), chipsBox = panel.querySelector("#botChips"), input = panel.querySelector("#botIn");
+  const LIB = STORIES.map(s => s.title + " (" + catById(s.cat).name + "): " + s.blurb).join("\n");
+  const hist = [];
+  let busy = false, offlineNoted = false;
 
   function add(who, text, links) {
     const d = document.createElement("div"); d.className = "bm " + who;
     d.appendChild(document.createTextNode(text));
     (links || []).forEach(l => { const a = document.createElement("a"); a.href = l.href; a.textContent = l.text; d.appendChild(a); });
     msgs.appendChild(d); msgs.scrollTop = msgs.scrollHeight;
+    return d;
   }
   function chips() {
     chipsBox.innerHTML = "";
-    ["Suggest a story", "Something short", "Anime", "Comics", "Mystery", "Surprise me"].forEach(c => {
+    (WORKER_URL ? ["Tell me a joke", "Suggest a story", "Fun fact", "Explain black holes", "Surprise me"] : ["Suggest a story", "Something short", "Anime", "Comics", "Mystery", "Surprise me"]).forEach(c => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = c; b.onclick = () => ask(c); chipsBox.appendChild(b);
     });
   }
-  function ask(q) {
-    add("you", q);
+  // add a link under the answer for every library story the AI mentions
+  function mentioned(text) {
+    const low = text.toLowerCase();
+    return STORIES.filter(s => low.includes(s.title.toLowerCase())).slice(0, 3).map(s => link(s));
+  }
+  function localAnswer(q, note) {
     const r = reply(q);
-    setTimeout(() => { add("bot", r.text, r.links); if (r.chips) chips(); }, 280);
+    add("bot", (note ? note + " " : "") + r.text, r.links);
+    if (r.chips) chips();
+  }
+  async function ask(q) {
+    if (busy) return;
+    chipsBox.innerHTML = "";
+    add("you", q);
+    if (!WORKER_URL) {
+      setTimeout(() => localAnswer(q, offlineNoted ? "" : "(My big AI brain isn't plugged in yet, so I'm in story-finder mode.)"), 250);
+      offlineNoted = true; return;
+    }
+    busy = true;
+    const think = add("bot", BOT_NAME + " is stirring the noodles... 🍜");
+    hist.push({ role: "user", content: q });
+    try {
+      const ctl = new AbortController(); const to = setTimeout(() => ctl.abort(), 30000);
+      const res = await fetch(WORKER_URL, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messages: hist.slice(-8), lib: LIB }), signal: ctl.signal });
+      clearTimeout(to);
+      const data = await res.json();
+      if (!res.ok || !data.reply) throw new Error(data.error || "bad reply");
+      think.remove();
+      hist.push({ role: "assistant", content: data.reply });
+      add("bot", data.reply, mentioned(data.reply));
+    } catch (e) {
+      think.remove(); hist.pop();
+      localAnswer(q, "My cosmic brain-noodles got tangled, so here's my backup answer:");
+    }
+    busy = false;
   }
   function open() {
     panel.classList.toggle("hidden");
-    if (!panel.classList.contains("hidden") && !msgs.children.length) { add("bot", "Hi! I'm the Library Assistant. Tell me what you feel like reading, and I'll find a story for you."); chips(); }
+    if (!panel.classList.contains("hidden") && !msgs.children.length) {
+      add("bot", "BLEEP BLOOP! I am " + BOT_NAME + ", Cosmic Noodle Wizard of this library. Ask me ANYTHING: stories, homework, jokes, space, life. Go on!");
+      chips();
+    }
     if (!panel.classList.contains("hidden")) input.focus();
   }
   btn.onclick = open;
