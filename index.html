@@ -29,6 +29,9 @@
   article .chap { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; opacity: .6; margin-bottom: 22px; }
   article p { margin-bottom: 18px; text-indent: 1.5em; }
   article p:first-of-type { text-indent: 0; }
+  figure.art { margin: 0 -8px 26px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  figure.art svg { display: block; width: 100%; height: auto; }
+  figure.art figcaption { font-size: 13px; font-style: italic; text-align: center; padding: 8px; background: rgba(120,100,70,.12); font-family: Georgia, serif; }
   .pager { display: flex; justify-content: space-between; margin-top: 30px; font-family: system-ui, sans-serif; }
   .pager button { padding: 10px 18px; border-radius: 20px; border: 1px solid #b9a679; background: none; color: inherit; cursor: pointer; font-size: 14px; }
   .pager button:disabled { opacity: .3; cursor: default; }
@@ -73,9 +76,7 @@
   </header>
 
   <div id="menu" class="hidden" onclick="event.stopPropagation()">
-    <button class="item" onclick="gotoChapter(0)">Chapter 1 - The Last Light</button>
-    <button class="item" onclick="gotoChapter(1)">Chapter 2 - The Stranger</button>
-    <button class="item" onclick="gotoChapter(2)">Chapter 3 - Storm Warning</button>
+    <div id="chapList"></div>
     <hr>
     <button class="item" onclick="fontSize(2)">A+ Bigger text</button>
     <button class="item" onclick="fontSize(-2)">A- Smaller text</button>
@@ -114,23 +115,181 @@
 <script>
   /* ================= STORY ================= */
   const chapters = [
-    { title: "The Last Light", text: [
-      "At the far edge of Marrow Bay, where the cliffs gave up and the sea began, there stood a lighthouse that no ship had needed for forty years. Its keeper, an old woman named Odalys Finch, climbed its two hundred and twelve steps every evening anyway.",
-      "Nobody in the village could say why. The harbour had long ago moved south, and the charts no longer listed the rocks beneath the tower. Yet each dusk, as the sky turned the colour of weak tea, the great lamp woke and swept its pale arm across the water.",
-      "\"A light is a promise,\" Odalys told the children who sometimes dared to climb with her. \"It says: someone is here, and someone is waiting.\"",
-      "The children nodded politely, the way children do when they have understood nothing. But they came back the next evening, and the one after, drawn by the warm smell of lamp oil and the way the whole sea seemed to listen."
+    { title: "The Last Light", cap: "The lighthouse at the edge of Marrow Bay, just before dusk.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3f72"/><stop offset=".55" stop-color="#e9855b"/><stop offset="1" stop-color="#f7c873"/></linearGradient>
+ <linearGradient id="sea1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#37506e"/><stop offset="1" stop-color="#1c2b40"/></linearGradient>
+ <radialGradient id="gl1"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#fff3b0" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#sk1)"/>
+ <circle cx="120" cy="215" r="38" fill="#fde7a0"/>
+ <rect y="225" width="600" height="95" fill="url(#sea1)"/>
+ <path d="M60 225h120M40 245h160M90 265h90" stroke="#fde7a0" stroke-opacity=".5" stroke-width="3" stroke-linecap="round"/>
+ <g fill="#5a5f80" opacity=".8"><ellipse cx="400" cy="70" rx="60" ry="9"/><ellipse cx="450" cy="85" rx="45" ry="7"/><ellipse cx="180" cy="55" rx="40" ry="6"/></g>
+ <path d="M330 320 L350 245 Q420 225 480 235 Q560 235 600 255 V320Z" fill="#2a2433"/>
+ <path d="M360 262 Q420 248 470 255 Q540 252 600 270 V320 H340Z" fill="#1f1a28"/>
+ <polygon points="440,238 458,238 452,140 446,140" fill="#f4efe6"/>
+ <polygon points="443,205 455,205 454,185 444,185" fill="#c84b3c"/>
+ <polygon points="446,165 452,165 451,148 447,148" fill="#c84b3c"/>
+ <rect x="441" y="128" width="20" height="14" fill="#2b2b3a"/>
+ <rect x="443" y="130" width="16" height="10" fill="#ffe27a"/>
+ <polygon points="438,128 464,128 451,112" fill="#c84b3c"/>
+ <circle cx="451" cy="135" r="60" fill="url(#gl1)"/>
+ <polygon points="443,133 0,95 0,175" fill="#fff3b0" opacity=".25"/>
+ <g stroke="#2a2433" stroke-width="2" fill="none" stroke-linecap="round"><path d="M250 90q8-8 16 0q8-8 16 0"/><path d="M290 120q6-6 12 0q6-6 12 0"/><path d="M215 130q5-5 10 0q5-5 10 0"/></g>
+</svg>`, text: [
+      "At the far edge of Marrow Bay, where the cliffs gave up and the sea began, there stood a lighthouse that no ship had needed for forty years. Its keeper, an old woman named Odalys Finch, climbed its two hundred and twelve steps every single evening anyway.",
+      "Nobody in the village could say why. The harbour had long ago moved south, and the charts no longer listed the rocks beneath the tower. The fishermen laughed about it over their nets. \"She's lighting the way for ghosts,\" they said, and then they spat for luck, because nobody in Marrow Bay was entirely sure that she wasn't.",
+      "Yet each dusk, as the sky turned the colour of weak tea and then the colour of a bruised plum, the great lamp woke and swept its pale arm across the water. It touched the cliffs, the empty mooring posts, the wrecked jetty with its rotten teeth, and then it went out over the open sea, further than any eye could follow.",
+      "\"A light is a promise,\" Odalys told the children who sometimes dared to climb with her. She said it in the same patient voice she used for everything, as if the words were a coat she had worn so long that it had taken her shape. \"It says: someone is here, and someone is waiting.\"",
+      "The children nodded politely, the way children do when they have understood nothing at all. But they came back the next evening, and the one after that, drawn by the warm smell of lamp oil, the tin of ginger biscuits she kept on the third landing, and the strange feeling that the whole sea was leaning in to listen.",
+      "On the wall of the lamp room hung a small brass hook, and on the hook hung nothing. Odalys dusted it every week. If you asked her about it she only said that it was keeping a place, and that some places must be kept even when you do not know who is coming to fill them."
     ]},
-    { title: "The Stranger", text: [
-      "On the first night of autumn, a boy stood at the foot of the tower with a canvas bag on his shoulder and salt dried white on his boots. He said his name was Tobin and that he had rowed from the northern islands.",
-      "Odalys did not ask why a boy would row three days across open water. She simply set another cup on the table and poured the tea. In her experience, the best stories arrived on their own, once the kettle had been on long enough.",
-      "\"I was told there was a light here,\" Tobin said at last. \"Everyone back home says it went out years ago.\"",
-      "\"Everyone back home,\" Odalys replied, \"has never climbed the stairs.\" She handed him a small brass key. \"Two hundred and twelve. Mind the ninth one. It creaks.\""
+    { title: "The Stranger", cap: "A small boat comes out of the dark, three days from the northern islands.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="sk2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1530"/><stop offset="1" stop-color="#2d4a6b"/></linearGradient>
+ <linearGradient id="sea2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d3b57"/><stop offset="1" stop-color="#0b1524"/></linearGradient></defs>
+ <rect width="600" height="320" fill="url(#sk2)"/>
+ <g fill="#fff"><circle cx="60" cy="40" r="1.6"/><circle cx="140" cy="80" r="1.2"/><circle cx="230" cy="30" r="1.8"/><circle cx="330" cy="60" r="1.2"/><circle cx="420" cy="25" r="1.6"/><circle cx="520" cy="70" r="1.4"/><circle cx="560" cy="30" r="1"/><circle cx="90" cy="120" r="1"/><circle cx="470" cy="120" r="1.2"/></g>
+ <circle cx="500" cy="60" r="26" fill="#f3f0dc"/><circle cx="510" cy="54" r="22" fill="#0d1530" opacity=".0"/>
+ <rect y="180" width="600" height="140" fill="url(#sea2)"/>
+ <path d="M440 180 L452 120 L476 120 L486 180Z" fill="#2c2f45"/>
+ <rect x="451" y="108" width="26" height="14" fill="#ffe27a"/>
+ <path d="M464 112 L0 150 V80Z" fill="#fff3b0" opacity=".15"/>
+ <path d="M430 182 H500" stroke="#ffe27a" stroke-opacity=".35" stroke-width="3"/>
+ <path d="M440 195 H490 M450 210 H480" stroke="#ffe27a" stroke-opacity=".3" stroke-width="3" stroke-linecap="round"/>
+ <g stroke="#3d6286" stroke-width="2.5" stroke-linecap="round" opacity=".7"><path d="M30 215q20-8 40 0t40 0"/><path d="M300 240q20-8 40 0t40 0"/><path d="M80 275q20-8 40 0t40 0"/><path d="M420 290q20-8 40 0t40 0"/></g>
+ <g transform="translate(180 235)">
+  <path d="M0 0 H130 Q115 36 85 40 H45 Q15 36 0 0Z" fill="#6b4a2f"/>
+  <path d="M0 0 H130" stroke="#8c6642" stroke-width="5"/>
+  <circle cx="62" cy="-34" r="11" fill="#e3b58f"/>
+  <path d="M50 -50 q12 -14 26 0 l-2 8 h-22Z" fill="#37506e"/>
+  <rect x="52" y="-24" width="20" height="26" rx="6" fill="#c6783d"/>
+  <path d="M72 -14 L118 12" stroke="#8c6642" stroke-width="4" stroke-linecap="round"/>
+  <path d="M52 -14 L8 14" stroke="#8c6642" stroke-width="4" stroke-linecap="round"/>
+  <rect x="14" y="-8" width="14" height="14" rx="3" fill="#5a3c25"/>
+  <path d="M16 12 q-8 6 -14 6" stroke="#fff" stroke-opacity=".4" stroke-width="3" fill="none"/>
+ </g>
+</svg>`, text: [
+      "On the first night of autumn, a boy stood at the foot of the tower with a canvas bag on his shoulder and salt dried white across his boots. He had blisters on both hands, and the look of someone who had been very brave for a very long time and was only now beginning to feel tired of it.",
+      "He said his name was Tobin and that he had rowed from the northern islands. Odalys did not ask why a boy of twelve would row three days across open water. She simply set another cup on the table and poured the tea. In her experience, the best stories arrived on their own, once the kettle had been on long enough.",
+      "\"I was told there was a light here,\" Tobin said at last, wrapping both hands around the cup. \"Everyone back home says it went out years ago. The old men say the coast is dark from Harrow Point all the way to the Reach.\"",
+      "\"Everyone back home,\" Odalys replied, \"has never climbed the stairs.\"",
+      "Tobin looked up, and for the first time since he had stepped ashore, something in his face unclenched. \"My father fishes the deep banks,\" he said. \"Once, years ago, he got lost in a fog so thick he could not see his own bow. He told me that a light found him. A white light, far off, and he followed it all the way home. Last month the other boats started saying that it must have been a trick of the mind, because there is no light. So I came to see.\"",
+      "Odalys said nothing for a while. The kettle ticked as it cooled. Outside, the sea breathed in and out against the rocks.",
+      "Then she took a small brass key from her apron pocket and set it on the table between them. \"Two hundred and twelve steps,\" she said. \"Mind the ninth one. It creaks.\""
     ]},
-    { title: "Storm Warning", text: [
-      "The barometer in the keeper's room began to fall just before midnight. Odalys tapped the glass twice, frowned, and began lighting every spare lantern she owned.",
-      "By one o'clock the wind had found the cracks in the old tower and was playing them like a flute. By two, rain struck the windows sideways. Tobin held the ladder steady while Odalys trimmed the great wick with hands that had done it ten thousand times.",
-      "Far out in the dark, something answered. It was a single yellow spark, rising and sinking on the swell, and then another beside it. A small fishing fleet, lost and turning in circles, had seen the one light left on the whole coast.",
-      "\"Forty years,\" Odalys whispered, and for the first time, she smiled with all of her face. \"I told you. A promise.\" Then she turned the lamp a little higher, and the beam leapt out to bring them home."
+    { title: "Two Hundred and Twelve Steps", cap: "Inside the tower, the spiral stair climbs toward the lamp room.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="bg3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b2438"/><stop offset="1" stop-color="#4a3a3a"/></linearGradient>
+ <radialGradient id="gl3"><stop offset="0" stop-color="#ffe9a0"/><stop offset="1" stop-color="#ffe9a0" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#bg3)"/>
+ <g fill="#3a3040" stroke="#241d2d" stroke-width="2">
+  <rect x="150" y="0" width="300" height="320"/>
+ </g>
+ <g stroke="#241d2d" stroke-width="2" opacity=".7"><path d="M150 40H450M150 80H450M150 120H450M150 160H450M150 200H450M150 240H450M150 280H450"/><path d="M210 0V40M330 0V40M270 40V80M390 40V80M210 80V120M330 80V120M270 120V160M390 120V160M210 160V200M330 160V200M270 200V240M390 200V240M210 240V280M330 240V280M270 280V320M390 280V320"/></g>
+ <rect x="275" y="60" width="50" height="90" rx="25" fill="#10172b"/>
+ <rect x="283" y="68" width="34" height="74" rx="17" fill="#27406a"/>
+ <circle cx="300" cy="90" r="2" fill="#fff"/><circle cx="305" cy="112" r="1.5" fill="#fff"/>
+ <g fill="#7a5a3a" stroke="#4a3322" stroke-width="2">
+  <path d="M150 300 H280 V288 H150Z"/><path d="M200 262 H330 V250 H200Z"/><path d="M270 224 H400 V212 H270Z"/>
+  <path d="M320 186 H450 V174 H320Z"/><path d="M250 148 H380 V136 H250Z"/><path d="M180 110 H310 V98 H180Z"/>
+ </g>
+ <g transform="translate(205 226)">
+  <circle cx="0" cy="-24" r="10" fill="#e3b58f"/>
+  <path d="M-8 -36 q8 -12 18 0 l-1 7 h-16Z" fill="#37506e"/>
+  <rect x="-9" y="-14" width="18" height="30" rx="6" fill="#c6783d"/>
+  <path d="M-6 16 v18 M6 16 v18" stroke="#37506e" stroke-width="6" stroke-linecap="round"/>
+  <path d="M9 -6 L26 -14" stroke="#c6783d" stroke-width="5" stroke-linecap="round"/>
+  <rect x="24" y="-22" width="12" height="16" rx="2" fill="#6b4a2f"/>
+  <circle cx="30" cy="-14" r="34" fill="url(#gl3)"/>
+  <rect x="26" y="-18" width="8" height="9" fill="#ffe27a"/>
+ </g>
+</svg>`, text: [
+      "The stairs began as stone and ended as iron. For the first fifty steps Tobin counted aloud, because counting was something his father did when he was nervous. By the eightieth he had given up counting and simply climbed, one hand sliding along a rope rail polished smooth by forty years of Odalys's palm.",
+      "The ninth step creaked exactly as promised. It made a sound like a small, offended door.",
+      "On every landing there was something. On the first, a shelf of tin boxes, each labelled in careful handwriting: wicks, matches, ginger biscuits (emergency). On the second, a window shaped like a keyhole, through which the whole bay hung in the dusk like a painting someone had forgotten to finish. On the third, a row of logbooks stretching back further than Tobin could imagine, their spines cracked and soft as old gloves.",
+      "He pulled one down without meaning to. The last entry was dated only the evening before, and it read, in the same patient hand: Light lit at dusk. Wind from the west. No ships. Waiting.",
+      "He turned back through the pages and found the same four words, night after night, year after year, with only the weather changing. Light lit. No ships. Waiting.",
+      "\"Forty years of nothing,\" Tobin said quietly when Odalys appeared behind him, carrying the lamp. \"Why do you keep writing it down?\"",
+      "She took the book gently from his hands. \"Because on the night I stop,\" she said, \"it will be true that no one was coming. As long as I write it, it is only true that no one has come yet. That is a very different thing.\"",
+      "The rest of the climb was quiet. At the top, the iron door opened onto a room made entirely of glass, and in the centre of it sat the great lens, tall as a man, humming faintly as it waited to be woken. Beside it, on the little brass hook, hung nothing at all. \"That,\" Odalys said, following his gaze, \"is for the one who comes back.\""
+    ]},
+    { title: "Storm Warning", cap: "The beam reaches into the dark, and the fishing fleet answers.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="sk4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#10131f"/><stop offset="1" stop-color="#2b3347"/></linearGradient>
+ <linearGradient id="sea4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2a40"/><stop offset="1" stop-color="#080d16"/></linearGradient>
+ <radialGradient id="gl4"><stop offset="0" stop-color="#fff6c0"/><stop offset="1" stop-color="#fff6c0" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#sk4)"/>
+ <g fill="#1a1f30"><ellipse cx="120" cy="50" rx="130" ry="36"/><ellipse cx="330" cy="30" rx="150" ry="34"/><ellipse cx="520" cy="55" rx="120" ry="38"/></g>
+ <path d="M300 18 L318 0 L306 26 L324 8" stroke="#fff6c0" stroke-width="3" fill="none" stroke-linejoin="round" opacity=".9"/>
+ <rect y="200" width="600" height="120" fill="url(#sea4)"/>
+ <path d="M0 215 q25-20 50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0 t50 0" stroke="#3a5478" stroke-width="3" fill="none"/>
+ <path d="M0 245 q30-24 60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0 t60 0" stroke="#2d4565" stroke-width="3" fill="none"/>
+ <path d="M0 280 q35-26 70 0 t70 0 t70 0 t70 0 t70 0 t70 0 t70 0 t70 0 t70 0" stroke="#223650" stroke-width="3" fill="none"/>
+ <polygon points="500,230 520,230 514,120 506,120" fill="#e7e1d4"/>
+ <polygon points="505,190 517,190 516,165 506,165" fill="#b04436"/>
+ <rect x="503" y="106" width="20" height="14" fill="#ffe27a"/>
+ <polygon points="500,106 526,106 513,90" fill="#b04436"/>
+ <circle cx="513" cy="113" r="70" fill="url(#gl4)"/>
+ <polygon points="505,112 0,70 0,190" fill="#fff6c0" opacity=".28"/>
+ <g stroke="#9db3d1" stroke-width="1.5" opacity=".55"><path d="M20 60l-8 24M70 40l-8 24M130 75l-8 24M190 50l-8 24M250 90l-8 24M310 65l-8 24M370 100l-8 24M430 70l-8 24M60 130l-8 24M160 150l-8 24M280 140l-8 24M390 160l-8 24M450 130l-8 24M540 150l-8 24M580 110l-8 24"/></g>
+ <g>
+  <g transform="translate(110 215) rotate(-8)"><path d="M0 0H44Q38 14 28 16H14Q4 14 0 0Z" fill="#5b3f27"/><rect x="21" y="-26" width="2" height="26" fill="#d9d2c3"/><path d="M23 -26 L38 -6 H23Z" fill="#e8e2d3"/><circle cx="8" cy="-4" r="3" fill="#ffd45e"/></g>
+  <g transform="translate(250 240) rotate(6)"><path d="M0 0H48Q42 15 31 17H15Q4 15 0 0Z" fill="#5b3f27"/><rect x="23" y="-28" width="2" height="28" fill="#d9d2c3"/><path d="M25 -28 L42 -6 H25Z" fill="#e8e2d3"/><circle cx="8" cy="-4" r="3" fill="#ffd45e"/></g>
+  <g transform="translate(380 225) rotate(-5)"><path d="M0 0H40Q35 13 26 15H13Q3 13 0 0Z" fill="#5b3f27"/><rect x="19" y="-24" width="2" height="24" fill="#d9d2c3"/><path d="M21 -24 L34 -5 H21Z" fill="#e8e2d3"/><circle cx="7" cy="-4" r="3" fill="#ffd45e"/></g>
+ </g>
+</svg>`, text: [
+      "The barometer in the keeper's room began to fall just before midnight. Odalys tapped the glass twice, frowned at it like an old friend who had said something unwise, and began lighting every spare lantern she owned.",
+      "By one o'clock the wind had found the cracks in the old tower and was playing them like a flute. By two, the rain struck the windows sideways, and the sea had stopped breathing and started shouting. Spray leapt from the rocks and rattled against the glass of the lamp room like handfuls of thrown gravel.",
+      "Tobin held the ladder steady while Odalys trimmed the great wick with hands that had done it ten thousand times. \"Hold the lens-cloth,\" she said. \"Keep the glass clear. Don't think about anything except the glass.\" So he did, and the glass grew bright, and the beam swung out into the roaring dark.",
+      "It was Tobin who saw them first. He was wiping the salt from the north pane when a small yellow spark rose out of the black water, hung there, and sank again. Then another beside it. Then a third.",
+      "\"Boats,\" he whispered. And then louder, with his whole chest: \"Boats! Odalys, there are boats!\"",
+      "A small fishing fleet, lost and turning in circles ever since the storm had come up from the south, had seen the one light left burning on the whole coast. Odalys put down her cloth. For a moment she did not move at all. The old woman who had climbed two hundred and twelve steps every night for forty years simply stood in the roaring glass room and watched the lanterns drawing closer.",
+      "\"Forty years,\" she whispered, and for the first time in all those years she smiled with her entire face, so that every wrinkle seemed to turn upward at once. \"I told you, boy. A promise.\"",
+      "Then she took hold of the great lamp and turned it a little higher, and the beam leapt out over the water to bring them home. Tobin pressed his forehead to the cold glass and counted the lanterns. Five. Six. Seven. And then, just at the edge of the light, a battered grey bow he would have known anywhere."
+    ]},
+    { title: "Morning at Marrow Bay", cap: "The fleet sits safe in the shelter of the cove as the sun comes up.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="sk5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8ec5e8"/><stop offset=".6" stop-color="#fbd7a0"/><stop offset="1" stop-color="#f7a97b"/></linearGradient>
+ <linearGradient id="sea5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6fb1c9"/><stop offset="1" stop-color="#2f6f8f"/></linearGradient></defs>
+ <rect width="600" height="320" fill="url(#sk5)"/>
+ <circle cx="300" cy="190" r="46" fill="#fff1c1"/>
+ <g fill="#fff" opacity=".85"><ellipse cx="110" cy="70" rx="55" ry="12"/><ellipse cx="150" cy="82" rx="38" ry="9"/><ellipse cx="470" cy="50" rx="60" ry="12"/></g>
+ <rect y="205" width="600" height="115" fill="url(#sea5)"/>
+ <path d="M240 210H360M260 228H340M225 246H375" stroke="#fff1c1" stroke-opacity=".6" stroke-width="3" stroke-linecap="round"/>
+ <path d="M0 205 Q60 170 130 195 Q190 215 230 205 V320H0Z" fill="#3b4a3a"/>
+ <path d="M0 230 Q70 205 150 225 V320H0Z" fill="#2c382c"/>
+ <g>
+  <polygon points="46,200 62,200 58,112 50,112" fill="#f4efe6"/>
+  <polygon points="49,168 59,168 58,148 50,148" fill="#c84b3c"/>
+  <rect x="45" y="100" width="18" height="13" fill="#3a3a4a"/><polygon points="42,100 66,100 54,86" fill="#c84b3c"/>
+ </g>
+ <g>
+  <g transform="translate(330 232)"><path d="M0 0H56Q50 16 38 18H18Q5 16 0 0Z" fill="#5b3f27"/><rect x="26" y="-34" width="2.5" height="34" fill="#d9d2c3"/><path d="M28.5 -34 L48 -6 H28.5Z" fill="#f2ecdc"/></g>
+  <g transform="translate(430 244)"><path d="M0 0H60Q54 17 41 19H19Q5 17 0 0Z" fill="#6b4a2f"/><rect x="28" y="-36" width="2.5" height="36" fill="#d9d2c3"/><path d="M30.5 -36 L52 -6 H30.5Z" fill="#f2ecdc"/></g>
+  <g transform="translate(520 236)"><path d="M0 0H50Q45 14 34 16H16Q4 14 0 0Z" fill="#5b3f27"/><rect x="23" y="-30" width="2.5" height="30" fill="#d9d2c3"/><path d="M25.5 -30 L42 -5 H25.5Z" fill="#f2ecdc"/></g>
+ </g>
+ <g transform="translate(200 160)">
+  <circle cx="0" cy="-30" r="10" fill="#e3b58f"/><path d="M-9 -42 q9 -13 19 0 l-1 8 h-17Z" fill="#37506e"/>
+  <rect x="-10" y="-20" width="20" height="30" rx="6" fill="#c6783d"/>
+  <path d="M-6 10 v28 M6 10 v28" stroke="#37506e" stroke-width="6" stroke-linecap="round"/>
+ </g>
+ <g transform="translate(240 150)">
+  <circle cx="0" cy="-26" r="9" fill="#e3b58f"/><path d="M-9 -34 q9 -12 18 0 l-1 6 h-16Z" fill="#8a8a96"/>
+  <rect x="-11" y="-17" width="22" height="34" rx="7" fill="#4a6a5a"/>
+  <path d="M-6 17 v24 M6 17 v24" stroke="#2f3f4f" stroke-width="6" stroke-linecap="round"/>
+  <path d="M-11 -6 L-26 4" stroke="#4a6a5a" stroke-width="5" stroke-linecap="round"/>
+ </g>
+</svg>`, text: [
+      "Morning came up pale and rinsed, as though the sky had been scrubbed clean with a brush. The storm had left the bay wrecked and glittering. Weed lay across the rocks in long dark ropes, and the water was so calm that it held a perfect second sun.",
+      "Seven fishing boats lay tied in the shelter of the cove, their crews asleep in the bottoms of their hulls, wrapped in sailcloth and smelling of salt and wet wool. Down at the shore, half the village had gathered in their nightclothes, and not one of them was laughing.",
+      "Tobin did not remember running down the two hundred and twelve steps. He remembered only the ninth one creaking, and then the wet sand under his boots, and then his father rising stiffly from the deck of the battered grey boat, thinner than he had been in the spring, and staring at the lighthouse with the face of a man who had just woken from a very long dream.",
+      "\"It was real,\" his father said hoarsely, as Tobin crashed into him. \"The light. It was real all along.\"",
+      "\"I told them,\" Tobin said into his father's coat. \"I told them someone had to go and look.\"",
+      "Odalys watched it all from the gallery rail, high above the bay, with the first of the sun on her face. Beside her stood the mayor of Marrow Bay, who had come out at dawn, hat in hand, to say something he had been working on for forty years. In the end he only managed three words, and they were: \"We were wrong.\"",
+      "\"Perhaps,\" said Odalys kindly. \"But you came to see. That is nearly the same as being right.\"",
+      "That evening the whole village climbed the stairs. They brought bread and smoked fish and a cask of something that the mayor swore was medicinal, and they crowded into the lamp room, laughing and out of breath, until the old tower creaked like a ship. When the sun touched the horizon, Odalys let Tobin light the lamp himself.",
+      "And on the little brass hook, where for forty years there had hung nothing at all, he hung his father's lantern. It swayed there, small and warm and golden, keeping its place. \"Light lit at dusk,\" Odalys wrote in the logbook that night, in her patient hand. \"Wind from the west. Ships home. Everyone here.\" She considered the page for a long while. Then, for the first time, she crossed out the word waiting."
     ]}
   ];
   let cur = 0, fs = 19;
@@ -143,6 +302,13 @@
     const lab = document.createElement("div"); lab.className = "chap"; lab.textContent = "Chapter " + (i + 1);
     const h = document.createElement("h1"); h.textContent = c.title;
     r.append(lab, h);
+    if (c.art) {
+      const fig = document.createElement("figure"); fig.className = "art";
+      fig.innerHTML = c.art;
+      const cap = document.createElement("figcaption"); cap.textContent = c.cap || "";
+      fig.appendChild(cap);
+      r.appendChild(fig);
+    }
     c.text.forEach(t => { const p = document.createElement("p"); p.textContent = t; r.appendChild(p); });
     const pg = document.createElement("div"); pg.className = "pager";
     const prev = document.createElement("button"); prev.textContent = "← Previous"; prev.disabled = i === 0; prev.onclick = () => gotoChapter(i - 1);
@@ -156,6 +322,14 @@
   function toggleMenu(e) { e.stopPropagation(); document.getElementById("menu").classList.toggle("hidden"); }
   function closeMenu() { document.getElementById("menu").classList.add("hidden"); }
   document.addEventListener("click", closeMenu);
+  const list = document.getElementById("chapList");
+  chapters.forEach((c, i) => {
+    const b = document.createElement("button");
+    b.className = "item";
+    b.textContent = "Chapter " + (i + 1) + " - " + c.title;
+    b.onclick = () => gotoChapter(i);
+    list.appendChild(b);
+  });
   showChapter(0);
 
   /* ================= LOCK / UNLOCK ================= */
