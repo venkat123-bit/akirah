@@ -34,7 +34,6 @@
 <!-- Password screen -->
 <div id="lock">
   <h2>🔒 Private Chat</h2>
-  <input id="name" placeholder="Your name">
   <input id="pass" type="password" inputmode="numeric" placeholder="Password">
   <button onclick="unlock()">Enter</button>
   <div id="error"></div>
@@ -57,20 +56,26 @@
 
   let me = "";
 
+  // No names: each device gets a random id, so your messages show on the right
+  // and the other person's on the left.
+  function getDeviceId() {
+    let id = localStorage.getItem("device_id");
+    if (!id) { id = Math.random().toString(36).slice(2); localStorage.setItem("device_id", id); }
+    return id;
+  }
+
   async function sha256(text) {
     const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
     return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
   }
 
   async function unlock() {
-    const name = document.getElementById("name").value.trim();
     const pass = document.getElementById("pass").value;
-    if (!name) { document.getElementById("error").textContent = "Enter your name"; return; }
     if (await sha256(pass) === PASS_HASH) {
-      me = name;
+      me = getDeviceId();
       document.getElementById("lock").classList.add("hidden");
       document.getElementById("chat").classList.remove("hidden");
-      document.getElementById("who").textContent = "You: " + me;
+      document.getElementById("who").textContent = "";
       render();
     } else {
       document.getElementById("error").textContent = "Wrong password";
@@ -88,7 +93,7 @@
       const d = document.createElement("div");
       d.className = "msg " + (m.name === me ? "me" : "other");
       const s = document.createElement("small");
-      s.textContent = m.name;
+      s.textContent = m.name === me ? "You" : "Friend";
       d.appendChild(s);
       d.appendChild(document.createTextNode(m.text));
       box.appendChild(d);
