@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private Chat</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, sans-serif; }
+  body { background: #0f172a; color: #e2e8f0; height: 100vh; display: flex; justify-content: center; align-items: center; }
+  .hidden { display: none !important; }
+
+  /* Password screen */
+  #lock { background: #1e293b; padding: 32px; border-radius: 16px; width: 90%; max-width: 340px; text-align: center; }
+  #lock h2 { margin-bottom: 16px; }
+  #lock input { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #475569; background: #0f172a; color: inherit; margin-bottom: 12px; font-size: 16px; }
+  #lock button { width: 100%; padding: 12px; border: 0; border-radius: 8px; background: #22c55e; color: #fff; font-size: 16px; cursor: pointer; }
+  #error { color: #f87171; margin-top: 10px; min-height: 20px; font-size: 14px; }
+
+  /* Chat screen */
+  #chat { width: 100%; max-width: 500px; height: 100vh; display: flex; flex-direction: column; background: #1e293b; }
+  header { padding: 14px 16px; background: #334155; display: flex; justify-content: space-between; align-items: center; }
+  #messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 8px; }
+  .msg { max-width: 75%; padding: 8px 12px; border-radius: 12px; word-wrap: break-word; }
+  .msg small { display: block; font-size: 11px; opacity: .7; margin-bottom: 2px; }
+  .me { align-self: flex-end; background: #16a34a; }
+  .other { align-self: flex-start; background: #475569; }
+  form { display: flex; gap: 8px; padding: 10px; background: #334155; }
+  form input { flex: 1; padding: 12px; border-radius: 20px; border: 0; background: #0f172a; color: inherit; font-size: 16px; }
+  form button { padding: 0 18px; border: 0; border-radius: 20px; background: #22c55e; color: #fff; cursor: pointer; }
+</style>
+</head>
+<body>
+
+<!-- Password screen -->
+<div id="lock">
+  <h2>🔒 Private Chat</h2>
+  <input id="name" placeholder="Your name">
+  <input id="pass" type="password" inputmode="numeric" placeholder="Password">
+  <button onclick="unlock()">Enter</button>
+  <div id="error"></div>
+</div>
+
+<!-- Chat screen -->
+<div id="chat" class="hidden">
+  <header><b>Our Chat</b><span id="who"></span></header>
+  <div id="messages"></div>
+  <form onsubmit="send(event)">
+    <input id="text" placeholder="Type a message..." autocomplete="off">
+    <button>Send</button>
+  </form>
+</div>
+
+<script>
+  // The password is stored as a SHA-256 hash, not as plain text.
+  // This is the hash of "200611".
+  const PASS_HASH = "907e82ca0c2ae6ad966b5501f7931407f34eaefd7e93b1b028eda83d7cbbc9a0";
+
+  let me = "";
+
+  async function sha256(text) {
+    const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  async function unlock() {
+    const name = document.getElementById("name").value.trim();
+    const pass = document.getElementById("pass").value;
+    if (!name) { document.getElementById("error").textContent = "Enter your name"; return; }
+    if (await sha256(pass) === PASS_HASH) {
+      me = name;
+      document.getElementById("lock").classList.add("hidden");
+      document.getElementById("chat").classList.remove("hidden");
+      document.getElementById("who").textContent = "You: " + me;
+      render();
+    } else {
+      document.getElementById("error").textContent = "Wrong password";
+    }
+  }
+
+  // Messages are saved in this browser only (localStorage).
+  // To share them between two devices you need a backend (e.g. Firebase) - next step.
+  function load() { return JSON.parse(localStorage.getItem("chat_msgs") || "[]"); }
+
+  function render() {
+    const box = document.getElementById("messages");
+    box.innerHTML = "";
+    load().forEach(m => {
+      const d = document.createElement("div");
+      d.className = "msg " + (m.name === me ? "me" : "other");
+      const s = document.createElement("small");
+      s.textContent = m.name;
+      d.appendChild(s);
+      d.appendChild(document.createTextNode(m.text));
+      box.appendChild(d);
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  function send(e) {
+    e.preventDefault();
+    const input = document.getElementById("text");
+    const text = input.value.trim();
+    if (!text) return;
+    const msgs = load();
+    msgs.push({ name: me, text, time: Date.now() });
+    localStorage.setItem("chat_msgs", JSON.stringify(msgs));
+    input.value = "";
+    render();
+  }
+
+  document.getElementById("pass").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
+</script>
+</body>
+</html>
