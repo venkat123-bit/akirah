@@ -49,6 +49,8 @@
   </form>
 </div>
 
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
   // The password is stored as a SHA-256 hash, not as plain text.
   // This is the hash of "200611".
@@ -82,23 +84,35 @@
     }
   }
 
-  // Messages are saved in this browser only (localStorage).
-  // To share them between two devices you need a backend (e.g. Firebase) - next step.
-  function load() { return JSON.parse(localStorage.getItem("chat_msgs") || "[]"); }
+  // ---- Firebase setup: paste YOUR config here (see steps) ----
+  const firebaseConfig = {
+    apiKey: "AIzaSyCKi-pjT--QKFxRwtK4VMCwdJw03lqXezw",
+    authDomain: "akirah-8079c.firebaseapp.com",
+    databaseURL: "https://akirah-8079c-default-rtdb.firebaseio.com",
+    projectId: "akirah-8079c",
+    appId: "1:142976003482:web:d215d3e4e540c162251e23"
+  };
+  firebase.initializeApp(firebaseConfig);
+  const db = firebase.database();
+  let listening = false;
 
-  function render() {
+  function addBubble(m) {
     const box = document.getElementById("messages");
-    box.innerHTML = "";
-    load().forEach(m => {
-      const d = document.createElement("div");
-      d.className = "msg " + (m.name === me ? "me" : "other");
-      const s = document.createElement("small");
-      s.textContent = m.name === me ? "You" : "Friend";
-      d.appendChild(s);
-      d.appendChild(document.createTextNode(m.text));
-      box.appendChild(d);
-    });
+    const d = document.createElement("div");
+    d.className = "msg " + (m.name === me ? "me" : "other");
+    const s = document.createElement("small");
+    s.textContent = m.name === me ? "You" : "Friend";
+    d.appendChild(s);
+    d.appendChild(document.createTextNode(m.text));
+    box.appendChild(d);
     box.scrollTop = box.scrollHeight;
+  }
+
+  // Shows old messages and every new message live, on all devices.
+  function render() {
+    if (listening) return;
+    listening = true;
+    db.ref("messages").limitToLast(200).on("child_added", snap => addBubble(snap.val()));
   }
 
   function send(e) {
@@ -106,11 +120,8 @@
     const input = document.getElementById("text");
     const text = input.value.trim();
     if (!text) return;
-    const msgs = load();
-    msgs.push({ name: me, text, time: Date.now() });
-    localStorage.setItem("chat_msgs", JSON.stringify(msgs));
+    db.ref("messages").push({ name: me, text, time: Date.now() });
     input.value = "";
-    render();
   }
 
   document.getElementById("pass").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
