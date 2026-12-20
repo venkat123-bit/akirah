@@ -6,34 +6,47 @@
 <title>The Lantern Keeper - Reader</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  body { font-family: Georgia, "Times New Roman", serif; background: #f6efe1; color: #3b2f22; min-height: 100vh; transition: background .3s, color .3s; }
-  body.night { background: #1b1a17; color: #d9d2c3; }
+  body { font-family: Georgia, "Times New Roman", serif; background: #14130f; color: #d9d2c3; min-height: 100vh; }
   .hidden { display: none !important; }
 
-  /* ---------- Story page ---------- */
-  #story header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: inherit; border-bottom: 1px solid rgba(120,100,70,.25); z-index: 5; }
-  #story header .brand { font-size: 15px; letter-spacing: .5px; opacity: .8; }
+  /* ---------- Story / Library (always dark) ---------- */
+  #story header { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; background: #14130f; border-bottom: 1px solid rgba(200,180,140,.18); z-index: 5; }
+  #story header .brand { font-size: 16px; letter-spacing: .5px; opacity: .9; background: none; border: 0; color: inherit; font-family: inherit; cursor: pointer; }
   #menuBtn { background: none; border: 0; font-size: 26px; cursor: pointer; color: inherit; padding: 0 6px; }
-  #menu { position: absolute; right: 12px; top: 52px; width: 230px; background: #fffaf0; color: #3b2f22; border: 1px solid #d8c9aa; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 8px; font-family: system-ui, sans-serif; font-size: 15px; }
-  body.night #menu { background: #2a2824; color: #d9d2c3; border-color: #45403a; }
+  #menu { position: absolute; right: 12px; top: 52px; width: 240px; max-height: 80vh; overflow-y: auto; background: #24211c; color: #d9d2c3; border: 1px solid #45403a; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.5); padding: 8px; font-family: system-ui, sans-serif; font-size: 15px; z-index: 9; }
   #menu button.item { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 10px; border-radius: 6px; color: inherit; font-size: 15px; cursor: pointer; }
-  #menu button.item:hover { background: rgba(150,120,70,.18); }
-  #menu hr { border: 0; border-top: 1px solid rgba(120,100,70,.25); margin: 6px 0; }
+  #menu button.item:hover { background: rgba(200,170,110,.15); }
+  #menu hr { border: 0; border-top: 1px solid rgba(200,180,140,.2); margin: 6px 0; }
   #codeBox { padding: 6px 10px 10px; }
-  #codeBox input { width: 100%; padding: 9px; border-radius: 6px; border: 1px solid #c9b88f; background: #fff; color: #222; font-size: 15px; margin-bottom: 6px; }
+  #codeBox input { width: 100%; padding: 9px; border-radius: 6px; border: 1px solid #5a5347; background: #14130f; color: #eee; font-size: 15px; margin-bottom: 6px; }
   #codeBox button { width: 100%; padding: 9px; border: 0; border-radius: 6px; background: #8a6d3b; color: #fff; font-size: 14px; cursor: pointer; }
-  #codeMsg { font-size: 12px; color: #b3412f; margin-top: 4px; min-height: 14px; }
+  #codeMsg { font-size: 12px; color: #f08a77; margin-top: 4px; min-height: 14px; }
 
+  /* Home / library */
+  #home { max-width: 760px; margin: 0 auto; padding: 22px 18px 70px; }
+  #home h1 { font-size: 26px; margin-bottom: 4px; }
+  #home .sub { opacity: .6; font-size: 14px; margin-bottom: 26px; font-family: system-ui, sans-serif; }
+  #home h2 { font-size: 20px; margin: 28px 0 12px; display: flex; align-items: center; gap: 8px; }
+  .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; }
+  .card { background: #1f1c17; border: 1px solid #3a352d; border-radius: 12px; overflow: hidden; cursor: pointer; transition: transform .15s; }
+  .card:hover { transform: translateY(-3px); }
+  .card svg { display: block; width: 100%; height: auto; }
+  .card .info { padding: 12px 14px 16px; }
+  .card .info b { display: block; font-size: 17px; margin-bottom: 4px; }
+  .card .info span { font-size: 13px; opacity: .65; line-height: 1.5; display: block; font-family: system-ui, sans-serif; }
+  .card .info em { display: block; margin-top: 8px; font-size: 12px; color: #c9a96a; font-style: normal; font-family: system-ui, sans-serif; }
+
+  /* Reader */
   article { max-width: 640px; margin: 0 auto; padding: 28px 22px 80px; line-height: 1.85; font-size: 19px; }
   article h1 { font-size: 28px; margin-bottom: 4px; }
   article .chap { font-size: 14px; letter-spacing: 2px; text-transform: uppercase; opacity: .6; margin-bottom: 22px; }
   article p { margin-bottom: 18px; text-indent: 1.5em; }
   article p:first-of-type { text-indent: 0; }
-  figure.art { margin: 0 -8px 26px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.25); }
+  figure.art { margin: 0 -8px 26px; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 16px rgba(0,0,0,.5); }
   figure.art svg { display: block; width: 100%; height: auto; }
-  figure.art figcaption { font-size: 13px; font-style: italic; text-align: center; padding: 8px; background: rgba(120,100,70,.12); font-family: Georgia, serif; }
+  figure.art figcaption { font-size: 13px; font-style: italic; text-align: center; padding: 8px; background: rgba(200,180,140,.1); font-family: Georgia, serif; }
   .pager { display: flex; justify-content: space-between; margin-top: 30px; font-family: system-ui, sans-serif; }
-  .pager button { padding: 10px 18px; border-radius: 20px; border: 1px solid #b9a679; background: none; color: inherit; cursor: pointer; font-size: 14px; }
+  .pager button { padding: 10px 18px; border-radius: 20px; border: 1px solid #6b5f48; background: none; color: inherit; cursor: pointer; font-size: 14px; }
   .pager button:disabled { opacity: .3; cursor: default; }
 
   /* ---------- Chat page ---------- */
@@ -79,19 +92,17 @@
 </div></div>
 <div id="viewer" class="hidden" onclick="this.classList.add('hidden')"><img id="viewerImg"></div>
 
-<!-- ============ STORY (what everyone sees) ============ -->
+<!-- ============ STORY LIBRARY (what everyone sees) ============ -->
 <div id="story">
   <header>
-    <span class="brand">📖 The Lantern Keeper</span>
+    <button class="brand" id="brand" onclick="showHome()">📚 Story Library</button>
     <button id="menuBtn" onclick="toggleMenu(event)" aria-label="Menu">☰</button>
   </header>
 
   <div id="menu" class="hidden" onclick="event.stopPropagation()">
-    <div id="chapList"></div>
-    <hr>
+    <div id="chapSection" class="hidden"><div id="chapList"></div><hr></div>
     <button class="item" onclick="fontSize(2)">A+ Bigger text</button>
     <button class="item" onclick="fontSize(-2)">A- Smaller text</button>
-    <button class="item" onclick="toggleNight()">🌙 Night mode</button>
     <hr>
     <button class="item" onclick="document.getElementById('codeBox').classList.toggle('hidden'); document.getElementById('pass').focus()">🔑 Library code</button>
     <div id="codeBox" class="hidden">
@@ -101,7 +112,8 @@
     </div>
   </div>
 
-  <article id="reader" onclick="closeMenu()"></article>
+  <div id="home"></div>
+  <article id="reader" class="hidden" onclick="closeMenu()"></article>
 </div>
 
 <!-- ============ CHAT (hidden until the code is entered) ============ -->
@@ -124,8 +136,11 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-  /* ================= STORY ================= */
-  const chapters = [
+  /* ================= STORY LIBRARY ================= */
+  // Little cartoon hero used in the comic illustrations.
+  const H = (x, y, c, sc = 1) => `<g transform="translate(${x} ${y}) scale(${sc})"><path d="M-9 -26 Q-34 -6 -24 24 L-9 2Z" fill="${c}" opacity=".65"/><circle cx="0" cy="-34" r="8" fill="${c}"/><path d="M-9 -26 H9 L12 6 H-12Z" fill="${c}"/><path d="M-6 6 V34 M6 6 V34" stroke="${c}" stroke-width="7" stroke-linecap="round"/></g>`;
+
+  const lanternChapters = [
     { title: "The Last Light", cap: "The lighthouse at the edge of Marrow Bay, just before dusk.", art: `
 <svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
  <defs><linearGradient id="sk1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b3f72"/><stop offset=".55" stop-color="#e9855b"/><stop offset="1" stop-color="#f7c873"/></linearGradient>
@@ -303,14 +318,242 @@
       "And on the little brass hook, where for forty years there had hung nothing at all, he hung his father's lantern. It swayed there, small and warm and golden, keeping its place. \"Light lit at dusk,\" Odalys wrote in the logbook that night, in her patient hand. \"Wind from the west. Ships home. Everyone here.\" She considered the page for a long while. Then, for the first time, she crossed out the word waiting."
     ]}
   ];
-  let cur = 0, fs = 19;
+
+  const animeChapters = [
+    { title: "The Moon That Wasn't There", cap: "A second moon hangs over the rooftops of Tsukimori.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="an1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a0f2e"/><stop offset="1" stop-color="#3a2f66"/></linearGradient>
+ <radialGradient id="an1g"><stop offset="0" stop-color="#bff3ff"/><stop offset="1" stop-color="#bff3ff" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#an1)"/>
+ <g fill="#fff"><circle cx="40" cy="40" r="1.6"/><circle cx="110" cy="90" r="1.2"/><circle cx="520" cy="35" r="1.6"/><circle cx="560" cy="110" r="1.2"/><circle cx="330" cy="30" r="1.4"/><circle cx="200" cy="130" r="1"/></g>
+ <circle cx="440" cy="95" r="58" fill="#f6f1de"/><circle cx="420" cy="80" r="9" fill="#e5decb"/><circle cx="465" cy="112" r="6" fill="#e5decb"/>
+ <circle cx="230" cy="70" r="46" fill="url(#an1g)"/><circle cx="230" cy="70" r="30" fill="#bff3ff" opacity=".85"/>
+ <path d="M216 52 L232 72 L222 92 M232 72 L248 66" stroke="#0a0f2e" stroke-width="2" fill="none"/>
+ <path d="M0 250 L90 215 L180 250 L260 222 L360 255 L450 220 L540 252 L600 235 V320 H0Z" fill="#171329"/>
+ <path d="M0 250 H600 V320 H0Z" fill="#100d1e"/>
+ <path d="M0 262 H600" stroke="#2c2447" stroke-width="3"/>
+ <g transform="translate(330 232)">
+  <path d="M-10 -30 Q-46 -22 -58 -2 Q-30 -12 -8 -14Z" fill="#c43b4f"/>
+  <circle cx="0" cy="-40" r="9" fill="#e8c7a6"/><path d="M-10 -44 Q-8 -58 4 -52 Q12 -58 12 -42 L8 -46 L0 -48 L-6 -44Z" fill="#14122a"/>
+  <path d="M-9 -30 H9 L11 6 H-11Z" fill="#26325e"/>
+  <path d="M-6 6 V30 M6 6 V30" stroke="#1a2146" stroke-width="7" stroke-linecap="round"/>
+  <path d="M9 -22 L30 -48" stroke="#e8c7a6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M30 -48 L46 -88" stroke="#bff3ff" stroke-width="4" stroke-linecap="round"/><circle cx="46" cy="-88" r="10" fill="#bff3ff" opacity=".35"/>
+ </g>
+</svg>`, text: [
+      "Tsukimori was a village so small that the moon knew every roof by name. For three hundred years it had risen over the same hills, shone on the same paper lanterns, and gone to bed at the same hour as the same sleepy dogs. Nobody in Tsukimori had ever seen it do anything unusual.",
+      "So when Ren Aizawa, sixteen years old and the clumsiest sword apprentice in the valley, climbed onto the temple roof one night to escape another lecture, he assumed his eyes were playing tricks on him. There were two moons in the sky.",
+      "The first was the old familiar one, round and cream coloured. The second hung just above the eastern ridge, smaller, paler, and faintly blue. It was cracked straight through the middle, like a plate somebody had dropped and glued back together. And it was looking at him. Ren could not have said how he knew that, only that his skin prickled the way it does when someone stands behind you in a quiet room.",
+      "\"Master Sera!\" he yelled, nearly falling off the tiles. \"There's a thing in the sky!\"",
+      "Master Sera, who was half asleep over her tea, glanced up through the window, went completely white, and dropped the cup. It was the first time in six years of lessons that Ren had seen her afraid.",
+      "\"Go to the shrine,\" she said, in a voice he did not recognise. \"The back room. The wooden chest under the floor. Bring me what you find, and do not, under any circumstances, draw it.\"",
+      "Naturally, he drew it. The chest held a sword with a blade the colour of the new moon, and a hilt wrapped in grey cloth. The moment his fingers closed around it, the blade sang one long, low note, and the crack in the pale sky above the ridge flared bright, and began to widen."
+    ]},
+    { title: "The Waterfall Trial", cap: "Master Sera teaches Ren to cut what cannot be cut.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="an2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd8e8"/><stop offset="1" stop-color="#e6f5ee"/></linearGradient>
+ <linearGradient id="an2w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#b8e4f0"/></linearGradient></defs>
+ <rect width="600" height="320" fill="url(#an2)"/>
+ <path d="M0 0 H190 L170 120 L190 320 H0Z" fill="#3b4a40"/><path d="M410 0 H600 V320 H430 L450 150Z" fill="#33423a"/>
+ <path d="M0 40 Q60 20 100 60 T190 50" stroke="#4f7a52" stroke-width="10" fill="none" opacity=".8"/><path d="M430 60 Q500 30 600 70" stroke="#4f7a52" stroke-width="10" fill="none" opacity=".8"/>
+ <rect x="215" y="0" width="170" height="236" fill="url(#an2w)"/>
+ <g stroke="#9ed3e4" stroke-width="3" opacity=".8"><path d="M240 0V236M265 0V236M292 0V236M318 0V236M345 0V236M368 0V236"/></g>
+ <ellipse cx="300" cy="240" rx="150" ry="24" fill="#fff" opacity=".85"/>
+ <rect y="248" width="600" height="72" fill="#3f8fb0"/>
+ <path d="M40 270 q20-7 40 0 t40 0 M380 285 q20-7 40 0 t40 0 M200 300 q20-7 40 0 t40 0" stroke="#bfe6f2" stroke-width="3" fill="none" stroke-linecap="round"/>
+ <path d="M150 256 H450 L430 286 H170Z" fill="#6c6a64"/>
+ <g transform="translate(300 232)">
+  <circle cx="0" cy="-48" r="9" fill="#e8c7a6"/><path d="M-10 -52 Q-8 -66 4 -60 Q12 -66 12 -50 L8 -54 L0 -56 L-6 -52Z" fill="#14122a"/>
+  <path d="M-16 -38 Q0 -46 16 -38 L24 -4 H-24Z" fill="#e8e2d0"/>
+  <path d="M-24 -4 Q0 10 24 -4 L30 16 H-30Z" fill="#26325e"/>
+  <path d="M-14 -22 L14 -22" stroke="#b9342e" stroke-width="4"/>
+  <path d="M-30 -10 Q-4 -34 22 -6" stroke="#e8c7a6" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <rect x="-48" y="-12" width="96" height="3" rx="1.5" fill="#bff3ff" transform="rotate(-8 0 -10)"/>
+ </g>
+</svg>`, text: [
+      "\"The blade is not a weapon,\" said Master Sera, as they climbed the mountain path before dawn. \"It is a promise someone made a very long time ago. Until you understand the promise, it will only ever be a heavy piece of metal in an untidy boy's hands.\"",
+      "Ren, who had been carrying the Hollow Moon wrapped in cloth like a sleeping baby, thought this was a little unfair. He had not asked to be chosen. He had asked, quite specifically, to be left alone to practise his basic strikes behind the kitchen.",
+      "But the cracked moon was still there, a little wider every night, and the dogs of Tsukimori had begun to howl at it. So he followed her up past the cedar line, past the last shrine gate, until the air grew cold and loud with falling water.",
+      "The waterfall was taller than the temple and wider than the whole village square. It thundered into a pool the colour of green glass, and the roar of it was so enormous that Ren could not hear his own heartbeat.",
+      "\"Stand on the stones,\" said Sera. \"Draw the blade. Your task is simple. Cut the waterfall.\"",
+      "\"You can't cut water!\"",
+      "\"Everyone says so. That is why nobody has.\"",
+      "He tried for three days. He swung until his arms shook, and the falls simply poured around the blade as if it were not there. He shouted at it. He cried a little, where nobody could see. On the evening of the third day, soaked and furious and too tired to be furious any more, he simply sat down on the stone and listened.",
+      "Beneath the roar, there was a rhythm. The water was not one thing, but a thousand small things, falling one after another, each in its own moment. When Ren finally rose and drew the Hollow Moon, he did not swing at the waterfall. He swung at a single moment inside it. The blade hummed, silver light ran along the edge, and for one heartbeat, the entire cascade parted like a curtain.",
+      "Behind the curtain, on the rock wall, someone had carved a message long ago. It said only: The moon was never hollow. It was waiting to be filled."
+    ]},
+    { title: "Hollow Moon Rising", cap: "The Hollow breaks out of the cracked moon, and Ren answers it.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="an3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1a0a2a"/><stop offset=".6" stop-color="#5b1d4a"/><stop offset="1" stop-color="#b3453d"/></linearGradient>
+ <radialGradient id="an3g"><stop offset="0" stop-color="#e6fbff"/><stop offset="1" stop-color="#7fe3ff" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#an3)"/>
+ <circle cx="500" cy="70" r="50" fill="#bff3ff" opacity=".6"/><path d="M470 40 L505 75 L490 110" stroke="#1a0a2a" stroke-width="3" fill="none"/>
+ <path d="M0 270 L100 250 L200 272 L320 248 L430 270 L600 250 V320 H0Z" fill="#1b0d22"/>
+ <g transform="translate(430 190)">
+  <path d="M-110 90 Q-120 10 -70 -30 L-80 -90 L-56 -52 Q-30 -70 0 -66 Q30 -70 56 -52 L80 -90 L70 -30 Q120 10 110 90Z" fill="#0b0612"/>
+  <circle cx="-26" cy="-26" r="9" fill="#ff5a3c"/><circle cx="26" cy="-26" r="9" fill="#ff5a3c"/>
+  <circle cx="-26" cy="-26" r="25" fill="#ff5a3c" opacity=".2"/><circle cx="26" cy="-26" r="25" fill="#ff5a3c" opacity=".2"/>
+  <path d="M-26 8 L-14 22 L0 8 L14 22 L26 8" stroke="#ff5a3c" stroke-width="3" fill="none"/>
+ </g>
+ <path d="M60 265 Q220 40 400 120" stroke="url(#an3g)" stroke-width="30" fill="none" stroke-linecap="round" opacity=".5"/>
+ <path d="M70 262 Q220 56 390 126" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round"/>
+ <g transform="translate(140 220) rotate(-14)">
+  <path d="M-8 -22 Q-36 -14 -48 8 Q-24 -2 -6 -4Z" fill="#c43b4f"/>
+  <circle cx="0" cy="-34" r="9" fill="#e8c7a6"/><path d="M-10 -38 Q-8 -52 4 -46 Q12 -52 12 -36 L8 -40 L0 -42 L-6 -38Z" fill="#14122a"/>
+  <path d="M-9 -24 H9 L11 10 H-11Z" fill="#26325e"/>
+  <path d="M-6 10 L-16 34 M6 10 L22 28" stroke="#1a2146" stroke-width="7" stroke-linecap="round"/>
+  <path d="M9 -18 L38 -30" stroke="#e8c7a6" stroke-width="5" stroke-linecap="round"/>
+  <path d="M38 -30 L74 -44" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+ </g>
+</svg>`, text: [
+      "The moon broke on the seventh night.",
+      "It did not explode, or fall. It simply opened, the way an egg opens, and out of the crack poured a darkness that was not the absence of light but something that had weight and hunger and a thousand patient eyes. The villagers called it the Hollow because nobody could think of a worse word. It settled on the eastern ridge, taller than the temple, and began to eat the lanterns one by one.",
+      "Ren stood at the foot of the mountain steps with the Hollow Moon in his hands and his knees knocking audibly together. Behind him, the whole village had gathered, and every face was turned his way, because there was nobody else.",
+      "\"I'm not strong enough,\" he whispered.",
+      "\"No,\" agreed Master Sera, at his shoulder. \"Not alone.\"",
+      "That was the lesson of the waterfall, he realised. Not that he must cut the impossible, but that he must hear what it was made of. The Hollow was not one monster. It was every lonely, frightened, forgotten thing that Tsukimori had ever swept under its rug, all stitched together in the dark. And you cannot defeat loneliness with a bigger sword. You can only walk into it with a lantern.",
+      "So Ren walked up the hill. Baker Ito followed, with his lamp. The twin girls from the tea house followed with theirs. The old dog-keeper came, and the children, and the grumpy schoolteacher, until a river of small gold lights was flowing up the ridge behind him. The Hollow shrieked. The blade in Ren's hand blazed, and the cracked blue moon above them finally filled, round and whole and shining.",
+      "He swung once. It was not a mighty blow. It was exactly the size of the promise it was made for. A line of silver light crossed the ridge, the darkness folded in on itself like paper, and a thousand eyes closed, one after another, in the grey light of dawn.",
+      "When the sun rose, Tsukimori had one moon again. Ren sat on the temple roof with the sword across his knees, and Master Sera handed him a cup of tea. \"Not bad,\" she said, which was the highest praise she had ever given in her life, and Ren grinned until his face hurt."
+    ]}
+  ];
+
+  const comicChapters = [
+    { title: "Signal in the Sky", cap: "Meridian City goes dark, and a single light answers.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="cm1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#060a1c"/><stop offset="1" stop-color="#1b2a55"/></linearGradient>
+ <radialGradient id="cm1g"><stop offset="0" stop-color="#fff5b8"/><stop offset="1" stop-color="#fff5b8" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#cm1)"/>
+ <circle cx="300" cy="70" r="120" fill="url(#cm1g)" opacity=".55"/>
+ <circle cx="300" cy="70" r="44" fill="none" stroke="#fff5b8" stroke-width="6"/>
+ <path d="M280 52 L300 92 L320 52" stroke="#fff5b8" stroke-width="8" fill="none" stroke-linejoin="round"/>
+ <polygon points="300,160 230,320 370,320" fill="#fff5b8" opacity=".18"/>
+ <g fill="#0b1226"><rect x="0" y="170" width="70" height="150"/><rect x="60" y="130" width="60" height="190"/><rect x="120" y="190" width="80" height="130"/><rect x="200" y="150" width="50" height="170"/><rect x="350" y="140" width="64" height="180"/><rect x="410" y="190" width="70" height="130"/><rect x="480" y="120" width="60" height="200"/><rect x="540" y="180" width="60" height="140"/></g>
+ <g fill="#ffd966" opacity=".8"><rect x="72" y="150" width="6" height="8"/><rect x="90" y="190" width="6" height="8"/><rect x="498" y="150" width="6" height="8"/><rect x="516" y="210" width="6" height="8"/><rect x="365" y="170" width="6" height="8"/><rect x="20" y="200" width="6" height="8"/></g>
+ <rect x="0" y="262" width="600" height="58" fill="#080d1e"/>
+ ${H(230,250,"#06091a",1.05)}${H(275,252,"#06091a",1.0)}${H(325,250,"#06091a",1.1)}${H(372,252,"#06091a",1.0)}
+</svg>`, text: [
+      "At 9:41 on a Tuesday night, every light in Meridian City went out at once.",
+      "It was not a blackout. A blackout has a texture to it: flickers, groans, a few stubborn windows hanging on. This was a clean, total, impossible silence, as if someone had reached into the city and pinched out its wick. Traffic lights died mid-change. Elevators stopped between floors. Seven million people stood in the dark and held their phones up like tiny, useless torches.",
+      "Then, high over the river, a single light came on. It was a circle of pale gold, with a bold white V in the middle, burning against the clouds like a signal flare. It did not flicker. It did not fade. And in four different corners of the dark city, four very different people looked up at it, and each of them felt something wake up inside their chest.",
+      "Aegis was a night-shift nurse who had discovered, one terrible winter, that she could stop a falling ambulance with her bare hands. Torque was a freight-yard welder who had never met a wall he could not walk through. Echo, a seventeen-year-old busker, could hear a heartbeat from three streets away. And Vector, an engineer who lived in a flat full of unfinished wings, could not quite believe she had only just started to fly.",
+      "None of them had ever met. None of them had ever told anyone what they could do. But the same message appeared, in glowing letters, on the nearest dead screen in front of each of them: ROOFTOP. SOUTH TOWER. NOW.",
+      "They arrived within a minute of each other, windblown and wary and staring at one another like strangers at a wedding. \"Okay,\" said Torque, looking at the circle of light, \"who here has a plan?\"",
+      "Nobody did. Far below them, in the dark streets, something enormous began to move."
+    ]},
+    { title: "Doctor Null", cap: "A tower of green fire rises where the power station used to be.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="cm2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#120a22"/><stop offset="1" stop-color="#1f2c3a"/></linearGradient>
+ <radialGradient id="cm2g"><stop offset="0" stop-color="#9dff8a"/><stop offset="1" stop-color="#9dff8a" stop-opacity="0"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#cm2)"/>
+ <circle cx="420" cy="120" r="150" fill="url(#cm2g)" opacity=".55"/>
+ <g fill="#070a14"><rect x="0" y="190" width="80" height="130"/><rect x="70" y="160" width="60" height="160"/><rect x="130" y="210" width="90" height="110"/><rect x="520" y="170" width="80" height="150"/></g>
+ <polygon points="395,320 405,110 420,40 435,110 445,320" fill="#0a0f1c"/>
+ <polygon points="420,40 405,110 435,110" fill="#142b24"/>
+ <circle cx="420" cy="96" r="22" fill="#b8ff9c"/><circle cx="420" cy="96" r="10" fill="#fff"/>
+ <g stroke="#b8ff9c" stroke-width="3" fill="none" stroke-linecap="round"><path d="M420 96 L330 60 L300 20"/><path d="M420 96 L520 70 L560 30"/><path d="M420 96 L350 150 L300 170"/><path d="M420 96 L500 150 L560 150"/></g>
+ <path d="M0 280 H600 V320 H0Z" fill="#070a14"/>
+ ${H(120,262,"#e8e2d0",1.0)}${H(165,264,"#e8e2d0",1.0)}${H(205,262,"#e8e2d0",1.05)}${H(248,264,"#e8e2d0",1.0)}
+</svg>`, text: [
+      "The thing in the streets turned out to be a machine the size of a bus, with legs like surgical scissors and a single green eye. It stepped delicately between the stalled taxis, and wherever its eye passed, the batteries in every phone, car and pacemaker cried out and died.",
+      "\"That,\" said Echo, with her hands clamped over her ears, \"is the loudest thing I have ever heard.\"",
+      "It took them eleven seconds to realise that nobody had taught them how to work together. Torque charged, because Torque always charged. Aegis threw up a shimmering shield to cover him, and the machine's eye simply folded the light around it, like a hand closing a fist. Vector swooped in from above, and the clatter of her homemade wings dropped out of the sky. Echo shouted a warning, and nobody could hear it, because everyone was shouting at once.",
+      "By the time they had scrambled back to the rooftop, bruised, singed and furiously silent, the green light on the horizon had grown into a tower. It was impossibly tall, and it rose from the burned-out ruin of the power station like a thorn. At the top of it stood a figure in a plain grey coat, with a plain grey face, as unremarkable as a clerk.",
+      "\"Good evening, Meridian,\" said Doctor Null. His voice poured out of every dead speaker in the city, calm and tired and kind. \"Do not be alarmed. I am simply removing what is unnecessary. Light. Noise. Hope. Heroes. It will be quieter this way.\"",
+      "The four of them sat in the dark and did not speak. Aegis had a cut on her forehead. Torque was staring at his scraped knuckles. Vector was trying not to cry.",
+      "\"We lost,\" Vector said at last.",
+      "\"We lost,\" Echo agreed. \"Because we fought like four people. Not like one team.\"",
+      "Nobody argued. And in that silence, Aegis lifted her head, looked at the golden V still burning against the clouds, and began to laugh, quietly, because the answer had been shining over their heads the whole time."
+    ]},
+    { title: "Together", cap: "Four different powers become one blow.", art: `
+<svg viewBox="0 0 600 320" xmlns="http://www.w3.org/2000/svg">
+ <defs><radialGradient id="cm3" cx=".5" cy=".5" r=".7"><stop offset="0" stop-color="#fff7b0"/><stop offset=".45" stop-color="#ffb52e"/><stop offset="1" stop-color="#d6402b"/></radialGradient></defs>
+ <rect width="600" height="320" fill="url(#cm3)"/>
+ <g fill="#fff" opacity=".18"><polygon points="300,160 0,0 60,0"/><polygon points="300,160 160,0 230,0"/><polygon points="300,160 340,0 410,0"/><polygon points="300,160 520,0 600,0"/><polygon points="300,160 600,90 600,150"/><polygon points="300,160 600,230 600,290"/><polygon points="300,160 0,120 0,190"/><polygon points="300,160 0,260 0,320"/><polygon points="300,160 190,320 260,320"/><polygon points="300,160 380,320 450,320"/></g>
+ <g fill="#c4351f" opacity=".35"><circle cx="40" cy="40" r="5"/><circle cx="60" cy="40" r="5"/><circle cx="80" cy="40" r="5"/><circle cx="50" cy="56" r="5"/><circle cx="70" cy="56" r="5"/><circle cx="520" cy="270" r="5"/><circle cx="540" cy="270" r="5"/><circle cx="560" cy="270" r="5"/><circle cx="530" cy="286" r="5"/><circle cx="550" cy="286" r="5"/></g>
+ <circle cx="300" cy="150" r="64" fill="#fff" opacity=".85"/>
+ <circle cx="300" cy="150" r="40" fill="#fff7b0"/>
+ <path d="M278 130 L300 172 L322 130" stroke="#d6402b" stroke-width="10" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+ <path d="M210 270 H390" stroke="#1a1020" stroke-width="6"/>
+ ${H(130,262,"#1a1020",1.3)}${H(230,252,"#1a1020",1.3)}${H(370,252,"#1a1020",1.3)}${H(470,262,"#1a1020",1.3)}
+</svg>`, text: [
+      "\"Right,\" said Aegis, in a voice that surprised even her. \"Nobody's attacking alone. Torque, you're the anchor. Vector, you're the eyes. Echo, you're the voice. And I'm the shield. Everything we do goes through me, and I send it back out.\"",
+      "\"That's not a plan,\" said Torque. \"That's a sandwich.\"",
+      "\"It's the first plan we've had,\" said Aegis, \"and I'm taking it.\"",
+      "They went in together this time. Vector flew low and fast, reading the grid of the city from above and shouting directions in a sharp, clear voice. Echo, standing at the centre of the square, caught each shout and bent it into a note that cut through the machine's silence like a bell. Torque, who had never in his life stood still, planted both boots on the cracked asphalt, took the full weight of the machine's blow, and held.",
+      "And Aegis, at the heart of it all, opened her arms.",
+      "Every blow the machine landed was caught in her shield. Every sound Echo made was folded into the light. Every ounce of strength Torque poured into the ground ran up through her like lightning in a wire. The golden shield grew brighter, and brighter, until it was no longer a shield at all but a sun, and the green eye of the machine flinched for the first time.",
+      "\"Now!\" shouted four voices at once.",
+      "The blast went straight through the machine, up the tower, and into the pale grey heart of Doctor Null's plan. The green light shattered into ten thousand falling stars. Every lamp, every screen, every window in the city flickered, caught, and blazed back to life at once, and seven million people on seven million balconies let out a cheer that rolled across the river like thunder.",
+      "On the rooftop, as the dawn came up, the four of them sat in a row with their legs dangling over the edge and a bag of cold chips between them. High above, the golden V still burned.",
+      "\"Does this mean we're a team?\" asked Echo.",
+      "\"It means,\" said Aegis, \"we're the Vanguard. Somebody has to be. And tonight, somebody was.\""
+    ]}
+  ];
+
+  const library = [
+    { cat: "Anime", icon: "⚔️", stories: [
+      { title: "Blade of the Hollow Moon", blurb: "A clumsy apprentice finds a sword that sings, and a second moon that shouldn't exist.", chapters: animeChapters } ]},
+    { cat: "Comics", icon: "🦸", stories: [
+      { title: "The Vanguard Initiative", blurb: "When Meridian City goes dark, four strangers with four powers have to become one team.", chapters: comicChapters } ]},
+    { cat: "Classic Tales", icon: "📖", stories: [
+      { title: "The Lantern Keeper", blurb: "An old lighthouse keeper, a boy from the northern islands, and one very long night.", chapters: lanternChapters } ]}
+  ];
+
+  let curStory = null, cur = 0, fs = 19;
+
+  function showHome() {
+    curStory = null;
+    document.getElementById("reader").classList.add("hidden");
+    document.getElementById("chapSection").classList.add("hidden");
+    document.getElementById("brand").textContent = "📚 Story Library";
+    const home = document.getElementById("home");
+    home.classList.remove("hidden");
+    home.innerHTML = "<h1>Story Library</h1><div class='sub'>Pick a shelf and start reading.</div>";
+    library.forEach(shelf => {
+      const h = document.createElement("h2"); h.textContent = shelf.icon + " " + shelf.cat;
+      const grid = document.createElement("div"); grid.className = "shelf";
+      shelf.stories.forEach(st => {
+        const card = document.createElement("div"); card.className = "card";
+        card.onclick = () => openStory(st);
+        card.innerHTML = st.chapters[0].art;
+        const info = document.createElement("div"); info.className = "info";
+        const t = document.createElement("b"); t.textContent = st.title;
+        const bl = document.createElement("span"); bl.textContent = st.blurb;
+        const n = document.createElement("em"); n.textContent = st.chapters.length + " chapters";
+        info.append(t, bl, n); card.appendChild(info); grid.appendChild(card);
+      });
+      home.append(h, grid);
+    });
+    closeMenu();
+    window.scrollTo(0, 0);
+  }
+
+  function openStory(st) {
+    curStory = st;
+    document.getElementById("home").classList.add("hidden");
+    document.getElementById("reader").classList.remove("hidden");
+    document.getElementById("brand").textContent = "← Library";
+    const list = document.getElementById("chapList");
+    list.innerHTML = "";
+    st.chapters.forEach((c, i) => {
+      const b = document.createElement("button");
+      b.className = "item";
+      b.textContent = "Chapter " + (i + 1) + " - " + c.title;
+      b.onclick = () => gotoChapter(i);
+      list.appendChild(b);
+    });
+    document.getElementById("chapSection").classList.remove("hidden");
+    gotoChapter(0);
+  }
 
   function showChapter(i) {
     cur = i;
-    const c = chapters[i];
+    const chs = curStory.chapters;
+    const c = chs[i];
     const r = document.getElementById("reader");
     r.innerHTML = "";
-    const lab = document.createElement("div"); lab.className = "chap"; lab.textContent = "Chapter " + (i + 1);
+    const lab = document.createElement("div"); lab.className = "chap"; lab.textContent = curStory.title + " - Chapter " + (i + 1);
     const h = document.createElement("h1"); h.textContent = c.title;
     r.append(lab, h);
     if (c.art) {
@@ -323,25 +566,17 @@
     c.text.forEach(t => { const p = document.createElement("p"); p.textContent = t; r.appendChild(p); });
     const pg = document.createElement("div"); pg.className = "pager";
     const prev = document.createElement("button"); prev.textContent = "← Previous"; prev.disabled = i === 0; prev.onclick = () => gotoChapter(i - 1);
-    const next = document.createElement("button"); next.textContent = "Next →"; next.disabled = i === chapters.length - 1; next.onclick = () => gotoChapter(i + 1);
+    const next = document.createElement("button"); next.textContent = i === chs.length - 1 ? "Back to Library" : "Next →";
+    next.onclick = () => i === chs.length - 1 ? showHome() : gotoChapter(i + 1);
     pg.append(prev, next); r.appendChild(pg);
     r.style.fontSize = fs + "px";
   }
   function gotoChapter(i) { showChapter(i); closeMenu(); window.scrollTo(0, 0); }
   function fontSize(d) { fs = Math.max(14, Math.min(30, fs + d)); document.getElementById("reader").style.fontSize = fs + "px"; }
-  function toggleNight() { document.body.classList.toggle("night"); }
   function toggleMenu(e) { e.stopPropagation(); document.getElementById("menu").classList.toggle("hidden"); }
   function closeMenu() { document.getElementById("menu").classList.add("hidden"); }
   document.addEventListener("click", closeMenu);
-  const list = document.getElementById("chapList");
-  chapters.forEach((c, i) => {
-    const b = document.createElement("button");
-    b.className = "item";
-    b.textContent = "Chapter " + (i + 1) + " - " + c.title;
-    b.onclick = () => gotoChapter(i);
-    list.appendChild(b);
-  });
-  showChapter(0);
+  showHome();
 
   /* ================= LOCK / UNLOCK ================= */
   // Password is stored as a SHA-256 hash (hash of "200611"), not plain text.
