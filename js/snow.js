@@ -56,7 +56,7 @@
 
   window.Snow = {
     isOn: () => on,
-    toggle() { on = !on; localStorage.setItem("snow", on ? "on" : "off"); on ? start() : stop(); return on; }
+    toggle() { on = !on; localStorage.setItem("snow", on ? "on" : "off"); on ? start() : stop(); dispatchEvent(new Event("snowchange")); return on; }
   };
   size(); if (on) start();
 })();
