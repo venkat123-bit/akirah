@@ -52,11 +52,15 @@
     menu.appendChild(el("hr"));
     const bigger = el("button", "item", "A+  Bigger text"); bigger.onclick = () => setFs(2);
     const smaller = el("button", "item", "A-  Smaller text"); smaller.onclick = () => setFs(-2);
-    menu.append(bigger, smaller, el("hr"));
-    const keyBtn = el("button", "item", "🔑 Library code");
+    const snowBtn = el("button", "item", "❄  Snow");
+    const paintSnow = () => { snowBtn.textContent = "❄  Snow: " + (window.Snow && Snow.isOn() ? "on" : "off"); };
+    snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
+    menu.append(bigger, smaller, snowBtn, el("hr"));
+    const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
+    const keyBtn = el("button", "item", "👑 VIP");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
-    box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="Enter code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
+    box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="VIP code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
     menu.append(keyBtn, box);
 
     $("top").append(h, menu);
@@ -83,7 +87,7 @@
       location.replace(CHAT_PAGE);
     } else {
       inp.value = "";
-      $("codeMsg").textContent = "Enter the correct code to see the premium story";
+      $("codeMsg").textContent = "Enter the correct VIP code to see the premium story";
     }
   }
 
