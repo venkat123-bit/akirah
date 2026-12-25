@@ -72,7 +72,7 @@
   }
   const toBottom = () => window.scrollTo(0, document.body.scrollHeight);
   const authorOf = m => isMine(m) ? (myName || "You") : (m.user || "Friend");
-  const snippetOf = m => m.text ? m.text.slice(0, 70) : m.file ? "📄 " + m.file.name : "📷 Photo";
+  const snippetOf = m => m.text ? m.text.slice(0, 70) : m.file ? "📄 " + m.file.name : m.once ? "👁 Photo" : "📷 Photo";
 
   // keep the last message clear of the bottom bar (it grows when a reply is shown)
   if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--dock", $("dock").offsetHeight + "px")).observe($("dock"));
@@ -133,7 +133,13 @@
     }
     if (!mine) { const who = el("span", "who", m.user || "Friend"); who.style.color = colorFor(m.user || "Friend"); d.appendChild(who); }
     if (m.text) d.appendChild(el("div", "txt", m.text));
-    if (m.image) {
+    if (m.once) {
+      const o = el("div", "once");
+      if (m.onceOpened) { o.classList.add("done"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "Photo")); i.appendChild(el("small", "", "Opened" + (m.openedAt ? " · " + fmtTime(m.openedAt) : ""))); o.appendChild(i); }
+      else if (mine) { o.classList.add("wait"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "View-once photo")); i.appendChild(el("small", "", "Not opened yet")); o.appendChild(i); }
+      else { o.classList.add("open"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "Photo")); i.appendChild(el("small", "", "Tap to view · once only")); o.appendChild(i); o.onclick = () => openOnce(key, m); }
+      d.appendChild(o);
+    } else if (m.image) {
       const img = el("img", "pic"); img.alt = "photo"; img.src = m.image;
       img.onclick = () => { $("viewerImg").src = m.image; $("viewer").classList.remove("hidden"); };
       d.appendChild(img);
@@ -192,7 +198,18 @@
   }
   const find = key => document.querySelector('#messages [data-key="' + key + '"]');
 
-  $("viewer").onclick = () => $("viewer").classList.add("hidden");
+  $("viewer").onclick = () => { $("viewer").classList.add("hidden"); $("viewerNote").classList.add("hidden"); $("viewerImg").src = ""; };
+  $("viewerImg").addEventListener("contextmenu", e => e.preventDefault());
+  $("viewerImg").draggable = false;
+  // view-once: show it from memory, and delete the picture from the database straight away
+  function openOnce(key, m) {
+    const data = m.image;
+    if (!data) return;
+    db.ref("messages/" + key).update({ image: null, onceOpened: true, openedAt: Date.now() });
+    $("viewerImg").src = data;
+    $("viewerNote").classList.remove("hidden");
+    $("viewer").classList.remove("hidden");
+  }
 
   /* ---------- message options ---------- */
   function openSheet(key) {
@@ -311,7 +328,7 @@
 
   const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   // Photos are shrunk (max 800px, JPEG) so they fit in the free database.
-  function sendPhoto(f) {
+  function sendPhoto(f, once) {
     if (!f) return;
     const reader = new FileReader();
     reader.onload = () => {
@@ -321,7 +338,7 @@
         const c = document.createElement("canvas");
         c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        send({ image: c.toDataURL("image/jpeg", 0.7) });
+        send(once ? { image: c.toDataURL("image/jpeg", 0.7), once: true } : { image: c.toDataURL("image/jpeg", 0.7) });
       };
       img.src = reader.result;
     };
@@ -336,15 +353,16 @@
     reader.onload = () => send({ file: { name: f.name.slice(0, 60), size: f.size, data: reader.result } });
     reader.readAsDataURL(f);
   }
-  $("file").onchange = function () { sendPhoto(this.files[0]); this.value = ""; };
-  $("camFile").onchange = function () { sendPhoto(this.files[0]); this.value = ""; };
+  $("file").onchange = function () { sendPhoto(this.files[0], false); this.value = ""; };
+  $("onceFile").onchange = function () { sendPhoto(this.files[0], true); this.value = ""; };
+  $("camFile").onchange = function () { sendPhoto(this.files[0], false); this.value = ""; };
   $("docFile").onchange = function () { sendDoc(this.files[0]); this.value = ""; };
 
   // the "+" button opens: Document / Photo / Camera
   $("attachBtn").onclick = () => {
     const box = $("sheetBox"); box.innerHTML = "";
     const wrap = el("div", "attach");
-    [["📄  Document", "docFile"], ["🖼️  Photo", "file"], ["📷  Camera", "camFile"]].forEach(([label, id]) => {
+    [["📄  Document", "docFile"], ["🖼️  Photo", "file"], ["📷  Camera", "camFile"], ["👁  View-once photo", "onceFile"]].forEach(([label, id]) => {
       const b = el("button", "", label); b.type = "button";
       b.onclick = () => { closeSheet(); $(id).click(); };
       wrap.appendChild(b);
