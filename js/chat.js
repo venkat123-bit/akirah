@@ -66,7 +66,7 @@
   }
   const toBottom = () => window.scrollTo(0, document.body.scrollHeight);
   const authorOf = m => m.name === me ? (myName || "You") : (m.user || "Friend");
-  const snippetOf = m => m.text ? m.text.slice(0, 70) : "📷 Photo";
+  const snippetOf = m => m.text ? m.text.slice(0, 70) : m.file ? "📄 " + m.file.name : "📷 Photo";
 
   // keep the last message clear of the bottom bar (it grows when a reply is shown)
   if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--dock", $("dock").offsetHeight + "px")).observe($("dock"));
@@ -131,6 +131,13 @@
       const img = el("img", "pic"); img.alt = "photo"; img.src = m.image;
       img.onclick = () => { $("viewerImg").src = m.image; $("viewer").classList.remove("hidden"); };
       d.appendChild(img);
+    }
+    if (m.file) {
+      const a = el("a", "doc"); a.href = m.file.data; a.download = m.file.name;
+      const ic = /pdf/i.test(m.file.name) ? "📕" : /xls|csv/i.test(m.file.name) ? "📗" : /ppt/i.test(m.file.name) ? "📙" : /zip/i.test(m.file.name) ? "🗜️" : "📄";
+      a.appendChild(el("span", "ic", ic));
+      const info = el("span"); info.appendChild(el("span", "nm", m.file.name)); info.appendChild(el("small", "", fmtSize(m.file.size) + " · tap to download"));
+      a.appendChild(info); d.appendChild(a);
     }
 
     // reactions, grouped like "❤️ 2"
@@ -278,10 +285,10 @@
     clearTimeout(typingTimer); setTyping(false);
   });
 
+  const fmtSize = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
   // Photos are shrunk (max 800px, JPEG) so they fit in the free database.
-  $("attachBtn").onclick = () => $("file").click();
-  $("file").onchange = function () {
-    const f = this.files[0]; if (!f) return;
+  function sendPhoto(f) {
+    if (!f) return;
     const reader = new FileReader();
     reader.onload = () => {
       const img = new Image();
@@ -295,7 +302,32 @@
       img.src = reader.result;
     };
     reader.readAsDataURL(f);
-    this.value = "";
+  }
+  // Documents are stored as-is, so keep them small (max 1 MB) to protect the free database.
+  const DOC_MAX = 1024 * 1024;
+  function sendDoc(f) {
+    if (!f) return;
+    if (f.size > DOC_MAX) { alert("That file is " + fmtSize(f.size) + ". Please send files under 1 MB."); return; }
+    const reader = new FileReader();
+    reader.onload = () => send({ file: { name: f.name.slice(0, 60), size: f.size, data: reader.result } });
+    reader.readAsDataURL(f);
+  }
+  $("file").onchange = function () { sendPhoto(this.files[0]); this.value = ""; };
+  $("camFile").onchange = function () { sendPhoto(this.files[0]); this.value = ""; };
+  $("docFile").onchange = function () { sendDoc(this.files[0]); this.value = ""; };
+
+  // the "+" button opens: Document / Photo / Camera
+  $("attachBtn").onclick = () => {
+    const box = $("sheetBox"); box.innerHTML = "";
+    const wrap = el("div", "attach");
+    [["📄  Document", "docFile"], ["🖼️  Photo", "file"], ["📷  Camera", "camFile"]].forEach(([label, id]) => {
+      const b = el("button", "", label); b.type = "button";
+      b.onclick = () => { closeSheet(); $(id).click(); };
+      wrap.appendChild(b);
+    });
+    box.appendChild(wrap);
+    const c = el("button", "", "Cancel"); c.type = "button"; c.onclick = closeSheet; box.appendChild(c);
+    $("sheet").classList.remove("hidden");
   };
 
 
