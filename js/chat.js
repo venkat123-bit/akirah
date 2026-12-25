@@ -29,8 +29,12 @@
     if (!id) { id = Math.random().toString(36).slice(2); localStorage.setItem("device_id", id); }
     return id;
   }
-  const me = deviceId();
+  const legacy = deviceId();                       // this phone/browser
   let myName = localStorage.getItem("chat_name") || "";
+  // Who you are = your name, not your device. The same name on two devices is the same person.
+  const idFor = n => { const k = (n || "").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ""); return k ? "n_" + k : legacy; };
+  let me = idFor(myName);
+  const isMine = m => m.name === me || m.name === legacy;
   const store = new Map();            // key -> message data
   const EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🙏"];
 
@@ -46,7 +50,9 @@
     const v = $("nameInput").value.trim();
     if (!v) return;
     myName = v; localStorage.setItem("chat_name", v); paintName();
-    if (typeof setPresence === "function") setPresence({});
+    const nid = idFor(v);
+    if (nid !== me) { me = nid; if (typeof switchIdentity === "function") switchIdentity(); }
+    else if (typeof setPresence === "function") setPresence({});
     $("nameOverlay").classList.add("hidden");
   }
   $("nameChip").onclick = askName;
@@ -65,7 +71,7 @@
     return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
   }
   const toBottom = () => window.scrollTo(0, document.body.scrollHeight);
-  const authorOf = m => m.name === me ? (myName || "You") : (m.user || "Friend");
+  const authorOf = m => isMine(m) ? (myName || "You") : (m.user || "Friend");
   const snippetOf = m => m.text ? m.text.slice(0, 70) : m.file ? "📄 " + m.file.name : "📷 Photo";
 
   // keep the last message clear of the bottom bar (it grows when a reply is shown)
@@ -112,7 +118,7 @@
   function fill(d, key, m) {
     store.set(key, m);
     d.innerHTML = "";
-    const mine = m.name === me;
+    const mine = isMine(m);
     d.className = "msg " + (mine ? "me" : "other");
 
     const dots = el("button", "dots", "⋮"); dots.type = "button"; dots.setAttribute("aria-label", "Message options");
@@ -182,7 +188,7 @@
     fill(d, key, m);
     box.appendChild(d);
     toBottom();
-    if (m.name !== me && !m.seen) { unseen.add(key); flushSeen(); }
+    if (!isMine(m) && !m.seen) { unseen.add(key); flushSeen(); }
   }
   const find = key => document.querySelector('#messages [data-key="' + key + '"]');
 
@@ -202,7 +208,7 @@
     box.appendChild(row);
 
     // only the sender sees who has seen the message, and when
-    if (m.name === me) {
+    if (isMine(m)) {
       box.appendChild(el("div", "seeninfo", m.seen
         ? "👁 Seen" + (m.seenAt ? " · " + fmtTime(m.seenAt) : "")
         : "✓ Sent · not seen yet"));
@@ -211,7 +217,7 @@
     const add = (label, fn, cls) => { const b = el("button", cls || "", label); b.type = "button"; b.onclick = () => { closeSheet(); fn(); }; box.appendChild(b); };
     add("↩️  Reply", () => startReply(key));
     if (m.text) add("📋  Copy", () => navigator.clipboard && navigator.clipboard.writeText(m.text));
-    if (m.name === me) {
+    if (isMine(m)) {
       if (m.text) add("✏️  Edit", () => {
         const t = prompt("Edit message", m.text);
         if (t !== null && t.trim() && t.trim() !== m.text) db.ref("messages/" + key).update({ text: t.trim(), edited: true });
@@ -232,15 +238,26 @@
   ref.on("child_removed", s => { const d = find(s.key); store.delete(s.key); if (d) d.remove(); });
 
   /* ---------- online / typing ---------- */
-  const myPres = db.ref("presence/" + me);
+  // presence/<person>/<device> so two devices of the same person never clash
+  let myPres = db.ref("presence/" + me + "/" + legacy);
   let typingTimer = null, isTyping = false;
   function setPresence(extra) { myPres.update(Object.assign({ name: myName || "Friend" }, extra)); }
   const goOnline = () => setPresence({ online: document.visibilityState === "visible", typing: false, last: Date.now() });
-  db.ref(".info/connected").on("value", s => {
-    if (!s.val()) return;
+  function armPresence() {
     myPres.onDisconnect().update({ online: false, typing: false, last: firebase.database.ServerValue.TIMESTAMP });
     goOnline();
-  });
+    // tidy up the old one-per-device entry from earlier versions
+    if (legacy !== me) db.ref("presence/" + legacy).remove();
+  }
+  db.ref(".info/connected").on("value", s => { if (s.val()) armPresence(); });
+  function switchIdentity() {
+    myPres.onDisconnect().cancel(); myPres.remove();
+    myPres = db.ref("presence/" + me + "/" + legacy);
+    armPresence();
+    store.forEach((m, k) => { const d = find(k); if (d) fill(d, k, m); });   // re-colour my bubbles
+    paintStories();
+    paintStatus();
+  }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") goOnline();
     else setPresence({ online: false, typing: false, last: Date.now() });
@@ -256,11 +273,19 @@
 
   const statusEl = $("status");
   let others = {};
+  // merge a person's devices into one: online if any device is, typing if any is typing
+  function person(v) {
+    const devs = (v && v.online === undefined && v.last === undefined && v.name === undefined) ? Object.values(v) : [v];
+    const p = { name: "", online: false, typing: false, last: 0 };
+    devs.forEach(d => { if (!d || typeof d !== "object") return;
+      if (d.name) p.name = d.name; if (d.online) p.online = true; if (d.online && d.typing) p.typing = true; if ((d.last || 0) > p.last) p.last = d.last; });
+    return p;
+  }
   function paintStatus() {
-    const list = Object.keys(others).filter(k => k !== me).map(k => others[k]);
+    const list = Object.keys(others).filter(k => k !== me && k !== legacy).map(k => person(others[k]));
     if (!list.length) { statusEl.className = ""; statusEl.innerHTML = ""; return; }
     list.sort((a, b) => (b.last || 0) - (a.last || 0));
-    const typing = list.find(p => p.online && p.typing);
+    const typing = list.find(p => p.typing);
     const online = list.find(p => p.online);
     const p = typing || online || list[0];
     const nm = p.name || "Friend";
@@ -343,7 +368,7 @@
     const box = $("stories"); box.innerHTML = "";
     const g = grouped();
     // my own bubble first
-    const mine = g[me] || [];
+    const mine = (g[me] || []).concat(legacy !== me ? (g[legacy] || []) : []).sort((a, b) => a.time - b.time);
     const mk = (label, ring, faceTxt, faceBg, onTap) => {
       const b = el("button", "st"); b.type = "button";
       const r = el("div", "ring " + ring), f = el("div", "face", faceTxt);
@@ -351,11 +376,11 @@
       b.appendChild(el("span", "lbl", label)); b.onclick = onTap; return b;
     };
     const myLast = mine[mine.length - 1];
-    const me1 = mk("My status", mine.length ? "mine" : "none", (myName[0] || "?").toUpperCase(), "linear-gradient(135deg,#1fa1a1,#2a6fd6)", () => mine.length ? openStatus(me) : openCompose());
+    const me1 = mk("My status", mine.length ? "mine" : "none", (myName[0] || "?").toUpperCase(), "linear-gradient(135deg,#1fa1a1,#2a6fd6)", () => mine.length ? openStatus("__mine") : openCompose());
     if (myLast && myLast.image) { const f = me1.querySelector(".face"); f.textContent = ""; f.style.background = "url(" + myLast.image + ") center/cover"; }
     const plus = el("span", "plus", "+"); plus.onclick = e => { e.stopPropagation(); openCompose(); }; me1.appendChild(plus);
     box.appendChild(me1);
-    Object.keys(g).filter(k => k !== me)
+    Object.keys(g).filter(k => k !== me && k !== legacy)
       .sort((a, b) => g[b][g[b].length - 1].time - g[a][g[a].length - 1].time)
       .forEach(k => {
         const list = g[k], last = list[list.length - 1], nm = last.user || "Friend";
@@ -383,10 +408,10 @@
   /* --- viewer --- */
   let svOpen = false, svList = [], svIdx = 0, svTimer = null, svOwner = null;
   function openStatus(owner) {
-    svList = grouped()[owner] || []; if (!svList.length) return;
+    const gg = grouped(); svList = owner === "__mine" ? (gg[me] || []).concat(legacy !== me ? (gg[legacy] || []) : []).sort((a, b) => a.time - b.time) : (gg[owner] || []); if (!svList.length) return;
     svOwner = owner; svOpen = true;
     // start at the first one I haven't seen
-    svIdx = owner === me ? 0 : Math.max(0, svList.findIndex(x => !viewed(x)));
+    svIdx = owner === "__mine" ? 0 : Math.max(0, svList.findIndex(x => !viewed(x)));
     $("sv").classList.remove("hidden");
     svShow();
   }
@@ -398,7 +423,7 @@
     svList.forEach((_, i) => { const t = el("i"); t.appendChild(el("b")); if (i < svIdx) t.className = "done"; bars.appendChild(t); });
     const cur = bars.children[svIdx]; void cur.offsetWidth; cur.style.setProperty("--dur", SHOW_MS + "ms"); cur.className = "run";
     const nm = x.user || "Friend";
-    $("svName").textContent = x.name === me ? "My status" : nm;
+    $("svName").textContent = x.name === me || x.name === legacy ? "My status" : nm;
     $("svTime").textContent = fmtTime(x.time);
     const av = $("svAv"); av.textContent = nm[0].toUpperCase(); av.style.background = colorFor(nm);
     const st = $("svStage"); st.innerHTML = "";
@@ -411,14 +436,14 @@
       st.appendChild(el("div", "txt", x.text || ""));
     }
     svRefreshFoot();
-    if (x.name !== me && !viewed(x)) db.ref("status/" + x.key + "/views/" + me).set({ u: myName || "Friend", t: Date.now() });
+    if (x.name !== me && x.name !== legacy && !viewed(x)) db.ref("status/" + x.key + "/views/" + me).set({ u: myName || "Friend", t: Date.now() });
     svTimer = setTimeout(svNext, SHOW_MS);
   }
   function svNext() { if (svIdx < svList.length - 1) { svIdx++; svShow(); } else svClose(); }
   function svPrev() { if (svIdx > 0) svIdx--; svShow(); }
   function svRefreshFoot() {
     const x = svList[svIdx]; const foot = $("svFoot");
-    if (!x || x.name !== me) { foot.classList.add("hidden"); return; }
+    if (!x || (x.name !== me && x.name !== legacy)) { foot.classList.add("hidden"); return; }
     const fresh = statuses[x.key]; if (fresh) x.views = fresh.views;
     foot.classList.remove("hidden");
     $("svCount").textContent = x.views ? Object.keys(x.views).length : 0;
