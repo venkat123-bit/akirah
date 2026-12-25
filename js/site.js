@@ -19,6 +19,26 @@
   const catById = id => CATEGORIES.find(c => c.id === id);
   const readUrl = (s, c) => "read.html?s=" + encodeURIComponent(s.id) + "&c=" + c;
 
+
+  /* ---------- favourites + reading progress (saved on this device) ---------- */
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const favs = () => load("lib_favs", []);
+  const isFav = id => favs().indexOf(id) !== -1;
+  function toggleFav(id) {
+    let f = favs(); f = f.indexOf(id) === -1 ? f.concat(id) : f.filter(x => x !== id); save("lib_favs", f);
+    document.querySelectorAll('[data-fav="' + id + '"]').forEach(b => { b.classList.toggle("on", isFav(id)); b.textContent = isFav(id) ? "♥" : "♡"; });
+    if (page === "home") renderFavs();
+  }
+  function heart(id, label) {
+    const b = el("button", "heart" + (isFav(id) ? " on" : ""), isFav(id) ? "♥" : "♡");
+    b.type = "button"; b.dataset.fav = id; b.setAttribute("aria-label", "Save to favourites");
+    b.onclick = e => { e.preventDefault(); e.stopPropagation(); toggleFav(id); };
+    return b;
+  }
+  const progress = () => load("lib_prog", {});
+  function setProgress(id, ch, p) { const all = progress(); all[id] = { ch: ch, p: Math.round(p * 1000) / 1000, t: Date.now() }; save("lib_prog", all); }
+
   /* ---------- header + menu ---------- */
   const story = page === "read" ? STORIES.find(s => s.id === q.get("s")) : null;
   const chIdx = story ? Math.max(0, Math.min(story.chapters.length - 1, parseInt(q.get("c") || "0", 10) || 0)) : 0;
@@ -59,7 +79,7 @@
     snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
     menu.append(bigger, smaller, snowBtn, el("hr"));
     const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
-    const keyBtn = el("button", "item", "Library Code");
+    const keyBtn = el("button", "item", "👑 VIP");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
     box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="VIP code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
@@ -125,6 +145,7 @@
     const info = el("div", "info");
     info.append(el("b", "", s.title), el("span", "", s.blurb), el("em", "", s.chapters.length + " chapters"));
     a.appendChild(info);
+    a.appendChild(heart(s.id));
     return a;
   }
 
@@ -137,6 +158,8 @@
     CATEGORIES.forEach(c => { const a = el("a", "chip", c.icon + " " + c.name); a.href = c.page; chips.appendChild(a); });
     hero.appendChild(chips);
     m.appendChild(hero);
+    const cont = el("div"); cont.id = "continue"; const fav = el("div"); fav.id = "favs"; m.append(cont, fav);
+    renderContinue(); renderFavs();
     CATEGORIES.forEach(c => {
       const list = STORIES.filter(s => s.cat === c.id);
       if (!list.length) return;
@@ -147,6 +170,31 @@
       list.slice(0, 3).forEach(s => grid.appendChild(card(s)));
       m.append(head, grid);
     });
+  }
+
+  function renderContinue() {
+    const box = $("continue"); if (!box) return; box.innerHTML = "";
+    const all = progress();
+    const last = Object.keys(all).map(id => ({ id: id, d: all[id] })).filter(x => STORIES.some(s => s.id === x.id)).sort((a, b) => b.d.t - a.d.t)[0];
+    if (!last) return;
+    const st = STORIES.find(s => s.id === last.id), ch = Math.min(last.d.ch, st.chapters.length - 1);
+    if (ch === st.chapters.length - 1 && last.d.p > 0.92) return;          // finished
+    const a = el("a", "resume"); a.href = readUrl(st, ch) + "&r=1";
+    const pic = el("div", "pic"); pic.innerHTML = st.chapters[ch].art;
+    const info = el("div", "rinfo");
+    const done = Math.round(((ch + last.d.p) / st.chapters.length) * 100);
+    const bar = el("div", "rbar"); const fill = el("i"); fill.style.width = Math.max(4, Math.min(100, done)) + "%"; bar.appendChild(fill);
+    info.append(el("small", "", "▶ Continue reading"), el("b", "", st.title), el("span", "", "Chapter " + (ch + 1) + " of " + st.chapters.length + " · " + st.chapters[ch].title), bar);
+    a.append(pic, info);
+    box.appendChild(a);
+  }
+  function renderFavs() {
+    const box = $("favs"); if (!box) return; box.innerHTML = "";
+    const list = favs().map(id => STORIES.find(s => s.id === id)).filter(Boolean);
+    if (!list.length) return;
+    const head = el("div", "shelf-head"); head.append(el("h2", "", "♥ Favourites"));
+    const grid = el("div", "shelf"); list.forEach(st => grid.appendChild(card(st)));
+    box.append(head, grid);
   }
 
   function renderCategory() {
@@ -164,7 +212,9 @@
     const c = story.chapters[chIdx];
     document.title = c.title + " - " + story.title;
     a.style.fontSize = fs + "px";
-    a.appendChild(el("div", "crumb", story.title + " - Chapter " + (chIdx + 1) + " of " + story.chapters.length));
+    const crumbRow = el("div", "crumbrow");
+    crumbRow.append(el("div", "crumb", story.title + " - Chapter " + (chIdx + 1) + " of " + story.chapters.length), heart(story.id));
+    a.appendChild(crumbRow);
     a.appendChild(el("h1", "", c.title));
     const fig = el("figure", "art"); fig.innerHTML = c.art; fig.appendChild(el("figcaption", "", c.cap || "")); a.appendChild(fig);
     c.text.forEach(t => a.appendChild(el("p", "", t)));
@@ -175,7 +225,18 @@
     pg.append(prev, next); a.appendChild(pg);
     const dots = el("div", "dots"); story.chapters.forEach((_, i) => dots.appendChild(el("i", i === chIdx ? "on" : ""))); a.appendChild(dots);
     const bar = $("progress");
-    window.addEventListener("scroll", () => { const h = document.documentElement; bar.style.width = (h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight) * 100) + "%"; }, { passive: true });
+    const frac = () => { const h = document.documentElement; return h.scrollTop / Math.max(1, h.scrollHeight - h.clientHeight); };
+    let saveT = null;
+    window.addEventListener("scroll", () => {
+      bar.style.width = (frac() * 100) + "%";
+      clearTimeout(saveT); saveT = setTimeout(() => setProgress(story.id, chIdx, frac()), 400);
+    }, { passive: true });
+    const saved = progress()[story.id];            // read before we overwrite it
+    setProgress(story.id, chIdx, saved && saved.ch === chIdx ? saved.p : 0);
+    // coming from "Continue reading": jump back to where you stopped
+    if (q.get("r") === "1" && saved && saved.ch === chIdx && saved.p > 0.02) {
+      setTimeout(() => { const h = document.documentElement; window.scrollTo(0, saved.p * (h.scrollHeight - h.clientHeight)); }, 80);
+    }
   }
 
   buildHeader();
