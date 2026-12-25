@@ -224,7 +224,6 @@
       });
       add("🗑️  Delete for everyone", () => { if (confirm("Delete this message for everyone?")) db.ref("messages/" + key).remove(); }, "danger");
     }
-    add("Cancel", () => {});
     $("sheet").classList.remove("hidden");
   }
   function closeSheet() { $("sheet").classList.add("hidden"); }
@@ -351,7 +350,6 @@
       wrap.appendChild(b);
     });
     box.appendChild(wrap);
-    const c = el("button", "", "Cancel"); c.type = "button"; c.onclick = closeSheet; box.appendChild(c);
     $("sheet").classList.remove("hidden");
   };
 
