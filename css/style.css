@@ -58,7 +58,7 @@ main { max-width: 980px; margin: 0 auto; padding: 22px 18px 80px; }
 .page-sub { color: var(--muted); font-family: var(--sans); font-size: 15px; margin-bottom: 22px; }
 
 .shelf { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 18px; }
-.card { display: block; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: transform .18s, border-color .18s, box-shadow .18s; }
+.card { position: relative; display: block; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: transform .18s, border-color .18s, box-shadow .18s; }
 .card:hover { transform: translateY(-4px); border-color: var(--gold-2); box-shadow: 0 10px 26px rgba(0, 0, 0, .45); }
 .card svg { display: block; width: 100%; height: auto; }
 .card .info { padding: 13px 15px 17px; }
@@ -84,3 +84,21 @@ figure.art figcaption { font-size: 13px; font-style: italic; text-align: center;
 .dots i { width: 8px; height: 8px; border-radius: 50%; background: #3a352d; }
 .dots i.on { background: var(--gold); }
 .notfound { text-align: center; padding: 80px 20px; color: var(--muted); font-family: var(--sans); }
+
+/* favourites heart, continue-reading card */
+.heart { position: absolute; top: 10px; right: 10px; z-index: 2; width: 36px; height: 36px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .25); background: rgba(10, 8, 6, .55); color: #f4e9d0; font-size: 19px; line-height: 1; cursor: pointer; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); transition: transform .15s; }
+.heart:active { transform: scale(.85); }
+.heart.on { color: #ff6b81; border-color: rgba(255, 107, 129, .6); }
+.crumbrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.crumbrow .crumb { margin-bottom: 0; }
+.crumbrow .heart { position: static; flex: 0 0 auto; }
+.resume { display: flex; gap: 14px; align-items: center; margin-top: 26px; padding: 10px; background: var(--card); border: 1px solid var(--gold-2); border-radius: var(--radius); transition: transform .18s; }
+.resume:hover { transform: translateY(-3px); }
+.resume .pic { flex: 0 0 38%; max-width: 190px; border-radius: 10px; overflow: hidden; }
+.resume .pic svg { display: block; width: 100%; height: auto; }
+.resume .rinfo { flex: 1; min-width: 0; font-family: var(--sans); }
+.resume small { display: block; color: var(--gold); font-size: 11.5px; letter-spacing: 1.2px; text-transform: uppercase; margin-bottom: 5px; }
+.resume b { display: block; font-family: var(--serif, inherit); font-size: 18px; margin-bottom: 4px; }
+.resume span { display: block; color: var(--muted); font-size: 12.5px; margin-bottom: 10px; }
+.resume .rbar { height: 5px; border-radius: 5px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+.resume .rbar i { display: block; height: 100%; background: var(--gold); border-radius: 5px; }
