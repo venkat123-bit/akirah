@@ -29,6 +29,13 @@
   #botForm{display:flex;gap:8px;padding:10px;border-top:1px solid rgba(205,185,145,.16);background:#25221c}
   #botIn{flex:1;min-width:0;padding:10px 14px;border-radius:999px;border:1px solid #4a443a;background:#14130f;color:#fff;font-size:15px;outline:none}
   #botIn:focus{border-color:#d2ac66}
+  #botTools{display:flex;gap:4px;align-items:center}
+  #botTools button{background:none;border:0;color:#ddd5c4;font-size:18px;cursor:pointer;padding:4px 6px;border-radius:8px}
+  #botTools button.on{background:rgba(210,172,102,.25)}
+  #botMic{width:42px;border:1px solid #4a443a;border-radius:50%;background:#14130f;color:#ddd5c4;font-size:17px;cursor:pointer}
+  #botMic.rec{background:#b3402f;border-color:#ff7a68;color:#fff;animation:botPulse 1s infinite}
+  @keyframes botPulse{50%{box-shadow:0 0 0 7px rgba(255,122,104,.25)}}
+  .bm.story{white-space:pre-wrap}
   #botSend{width:42px;border:0;border-radius:50%;background:linear-gradient(135deg,#d2ac66,#8a6d3b);color:#fff;font-size:16px;cursor:pointer}
   `;
   const st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
@@ -91,7 +98,7 @@
 
     if (/\b(short|quick|small|brief)\b/.test(t)) { const s = [...STORIES].sort((a, b) => words(a) - words(b))[0]; return { text: "The shortest story here is “" + s.title + "”, about " + words(s) + " words:", links: [link(s)] }; }
     if (/\b(long|longest|big|biggest)\b/.test(t)) { const s = [...STORIES].sort((a, b) => words(b) - words(a))[0]; return { text: "The longest one is “" + s.title + "”, " + s.chapters.length + " chapters and about " + words(s) + " words:", links: [link(s)] }; }
-    if (/\b(new|latest|newest)\b/.test(t)) { const s = STORIES[STORIES.length - 2]; return { text: "One of the newest additions:", links: [link(s)] }; }
+    if (/\b(new|latest|newest)\b/.test(t)) { const n = STORIES.slice(-3); return { text: "The newest additions:", links: n.map(x => link(x)) }; }
 
     if (/funny|laugh|humou?r|light.?hearted/.test(t)) return { text: "For something light and a little funny:", links: [link(byId("silent-bell")), link(byId("dragon"))] };
     if (/cry|sad|emotional|touching|heart/.test(t)) return { text: "These two are the most heartfelt:", links: [link(byId("kepler")), link(byId("gardener"))] };
@@ -122,7 +129,7 @@
   btn.id = "botBtn"; btn.type = "button"; btn.textContent = "🍜"; btn.setAttribute("aria-label", "Chat with " + BOT_NAME);
   const panel = document.createElement("div");
   panel.id = "botPanel"; panel.className = "hidden";
-  panel.innerHTML = '<header><div>' + BOT_NAME + '<small>' + BOT_TAG + '</small></div><button id="botClose" type="button" aria-label="Close">✕</button></header><div id="botMsgs"></div><div id="botChips"></div><form id="botForm" autocomplete="off"><input id="botIn" placeholder="Ask Zorblax anything..."><button id="botSend" type="submit" aria-label="Send">➤</button></form>';
+  panel.innerHTML = '<header><div>' + BOT_NAME + '<small>' + BOT_TAG + '</small></div><div id="botTools"><button id="botSpeak" type="button" aria-label="Read answers aloud" title="Read answers aloud">🔇</button><button id="botClose" type="button" aria-label="Close">✕</button></div></header><div id="botMsgs"></div><div id="botChips"></div><form id="botForm" autocomplete="off"><input id="botIn" placeholder="Ask Zorblax anything..."><button id="botMic" type="button" aria-label="Speak" title="Speak">🎤</button><button id="botSend" type="submit" aria-label="Send">➤</button></form>';
   document.body.append(btn, panel);
 
   const msgs = panel.querySelector("#botMsgs"), chipsBox = panel.querySelector("#botChips"), input = panel.querySelector("#botIn");
@@ -139,7 +146,7 @@
   }
   function chips() {
     chipsBox.innerHTML = "";
-    (WORKER_URL ? ["Tell me a joke", "Suggest a story", "Fun fact", "Explain black holes", "Surprise me"] : ["Suggest a story", "Something short", "Anime", "Comics", "Mystery", "Surprise me"]).forEach(c => {
+    (WORKER_URL ? ["📖 Tell me a story", "😂 Tell me a joke", "🎲 Surprise me", "Suggest a library story", "Fun fact", "Explain black holes"] : ["📖 Tell me a story", "Suggest a story", "Something short", "Anime", "Comics", "Mystery", "🎲 Surprise me"]).forEach(c => {
       const b = document.createElement("button"); b.type = "button"; b.textContent = c; b.onclick = () => ask(c); chipsBox.appendChild(b);
     });
   }
@@ -151,13 +158,22 @@
   function localAnswer(q, note) {
     const r = reply(q);
     add("bot", (note ? note + " " : "") + r.text, r.links);
+    speak(r.text);
     if (r.chips) chips();
   }
-  async function ask(q) {
+  // chip buttons send a short label, but the AI gets a proper instruction
+  const STORY_PROMPT = () => "Tell me a short, original story (about 150 to 200 words) with a surprising, warm ending. Pick a random theme from this list: " + pick(["a dragon and a baker", "a lost robot", "a haunted lighthouse that is actually friendly", "a girl who can talk to clouds", "a detective cat", "a tiny wizard who is bad at spells", "the last bookshop on Mars", "a samurai who is afraid of thunder"]) + ". Give it a title on the first line.";
+  async function ask(q, shownAs) {
     if (busy) return;
     chipsBox.innerHTML = "";
-    add("you", q);
+    add("you", shownAs || q);
+    stopSpeaking();
+    const original = q;
+    if (/^📖|tell me a story|tell me something to read/i.test(q) && !shownAs) { q = STORY_PROMPT(); shownAs = "story"; }
+    else if (/^😂|tell me a joke/i.test(q) && !shownAs) { q = "Tell me a short, clean, funny joke. Just the joke, no intro."; }
+    else if (/^🎲|surprise me/i.test(q) && !shownAs) { q = "Surprise me with something unexpected and delightful: a weird fact, a tiny riddle, or a one-line story. Keep it short."; }
     if (!WORKER_URL) {
+      if (shownAs === "story") { const st = pick(STORIES); setTimeout(() => add("bot", "Here's a story to read right now: " + st.blurb, [link(st)]), 250); return; }
       setTimeout(() => localAnswer(q, offlineNoted ? "" : "(My big AI brain isn't plugged in yet, so I'm in story-finder mode.)"), 250);
       offlineNoted = true; return;
     }
@@ -172,12 +188,55 @@
       if (!res.ok || !data.reply) throw new Error(data.error || "bad reply");
       think.remove();
       hist.push({ role: "assistant", content: data.reply });
-      add("bot", data.reply, mentioned(data.reply));
+      const bubble = add("bot", data.reply, mentioned(data.reply));
+      if (shownAs === "story") bubble.classList.add("story");
+      speak(data.reply);
     } catch (e) {
       think.remove(); hist.pop();
-      localAnswer(q, "My cosmic brain-noodles got tangled, so here's my backup answer:");
+      if (shownAs === "story") { const st = pick(STORIES); add("bot", "My cosmic brain-noodles got tangled, but here's a story from the library: " + st.blurb, [link(st)]); }
+      else localAnswer(/^😂|^🎲/.test(original) ? "Surprise me" : q, "My cosmic brain-noodles got tangled, so here's my backup answer:");
     }
     busy = false;
+  }
+
+  /* ---------- voice: speak answers + dictate questions ---------- */
+  const speakBtn = panel.querySelector("#botSpeak"), micBtn = panel.querySelector("#botMic");
+  let speakOn = localStorage.getItem("bot_speak") === "1";
+  const synth = window.speechSynthesis;
+  const paintSpeak = () => { speakBtn.textContent = speakOn ? "🔊" : "🔇"; speakBtn.classList.toggle("on", speakOn); };
+  paintSpeak();
+  if (!synth) speakBtn.style.display = "none";
+  speakBtn.onclick = () => { speakOn = !speakOn; localStorage.setItem("bot_speak", speakOn ? "1" : "0"); paintSpeak(); if (!speakOn) stopSpeaking(); };
+  function stopSpeaking() { try { synth && synth.cancel(); } catch (e) {} }
+  function speak(text) {
+    if (!speakOn || !synth || !text) return;
+    try {
+      stopSpeaking();
+      const u = new SpeechSynthesisUtterance(text.replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, " ").slice(0, 1200));
+      u.lang = "en-IN"; u.rate = 1; u.pitch = 1.05; synth.speak(u);
+    } catch (e) {}
+  }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) micBtn.style.display = "none";
+  else {
+    let rec = null, listening = false;
+    micBtn.onclick = () => {
+      if (listening && rec) { rec.stop(); return; }
+      rec = new SR(); rec.lang = "en-IN"; rec.interimResults = true; rec.maxAlternatives = 1;
+      let finalText = "";
+      rec.onstart = () => { listening = true; micBtn.classList.add("rec"); input.placeholder = "Listening..."; };
+      rec.onresult = e => {
+        let t = ""; for (let i = 0; i < e.results.length; i++) { t += e.results[i][0].transcript; if (e.results[i].isFinal) finalText = t; }
+        input.value = t;
+      };
+      rec.onerror = () => { input.placeholder = "Mic blocked? Allow it in the browser."; };
+      rec.onend = () => {
+        listening = false; micBtn.classList.remove("rec"); input.placeholder = "Ask Zorblax anything...";
+        const v = (finalText || input.value).trim(); input.value = "";
+        if (v) ask(v);
+      };
+      try { rec.start(); } catch (e) {}
+    };
   }
   function open() {
     panel.classList.toggle("hidden");
@@ -188,7 +247,7 @@
     if (!panel.classList.contains("hidden")) input.focus();
   }
   btn.onclick = open;
-  panel.querySelector("#botClose").onclick = () => panel.classList.add("hidden");
+  panel.querySelector("#botClose").onclick = () => { panel.classList.add("hidden"); stopSpeaking(); };
   panel.querySelector("#botForm").onsubmit = e => { e.preventDefault(); const v = input.value.trim(); if (!v) return; input.value = ""; ask(v); };
   const hide = document.createElement("style"); hide.textContent = "#botPanel.hidden{display:none!important}"; document.head.appendChild(hide);
 })();
