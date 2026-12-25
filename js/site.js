@@ -3,6 +3,8 @@
    Needs: js/stories.js loaded first.
    ===================================================== */
 (function () {
+  // show just "akirah25.in" instead of ".../index.html" in the address bar
+  try { if (/\/index\.html$/.test(location.pathname)) history.replaceState(null, "", location.pathname.replace(/index\.html$/, "") + location.search + location.hash); } catch (e) {}
   // SHA-256 of the secret code (the code itself is not stored in the page)
   const PASS_HASH = "907e82ca0c2ae6ad966b5501f7931407f34eaefd7e93b1b028eda83d7cbbc9a0";
   const CHAT_PAGE = "bookmarks.html";   // the hidden chat page
@@ -57,7 +59,7 @@
     snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
     menu.append(bigger, smaller, snowBtn, el("hr"));
     const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
-    const keyBtn = el("button", "item", "Library Code");
+    const keyBtn = el("button", "item", "👑 VIP");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
     box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="VIP code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
@@ -65,6 +67,7 @@
 
     $("top").append(h, menu);
     $("goBtn").onclick = unlock;
+    if (lockedUntil() > Date.now()) showLock();
     $("pass").addEventListener("keydown", e => { if (e.key === "Enter") unlock(); });
     document.addEventListener("click", () => menu.classList.add("hidden"));
   }
@@ -80,14 +83,38 @@
     const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
     return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
   }
+  // 3 wrong tries -> locked for 30 minutes (remembered on this device)
+  const MAX_TRIES = 3, LOCK_MS = 30 * 60 * 1000;
+  const lockedUntil = () => +localStorage.getItem("vip_lock") || 0;
+  let lockTimer = null;
+  function showLock() {
+    const left = lockedUntil() - Date.now();
+    const msg = $("codeMsg");
+    if (left <= 0) {
+      clearInterval(lockTimer); lockTimer = null;
+      localStorage.removeItem("vip_lock"); localStorage.removeItem("vip_fail");
+      $("pass").disabled = false; $("goBtn").disabled = false; msg.textContent = "";
+      return false;
+    }
+    const m = Math.ceil(left / 60000);
+    $("pass").disabled = true; $("goBtn").disabled = true;
+    msg.textContent = "Too many wrong tries. Try again in " + m + " min.";
+    if (!lockTimer) lockTimer = setInterval(showLock, 15000);
+    return true;
+  }
   async function unlock() {
+    if (lockedUntil() > Date.now()) { showLock(); return; }
     const inp = $("pass");
     if (await sha256(inp.value) === PASS_HASH) {
+      localStorage.removeItem("vip_fail");
       sessionStorage.setItem("unlock", "1");      // one-time pass, used (and erased) by the chat page
       location.replace(CHAT_PAGE);
     } else {
       inp.value = "";
-      $("codeMsg").textContent = "Enter the correct VIP code to see the premium story";
+      const n = (+localStorage.getItem("vip_fail") || 0) + 1;
+      localStorage.setItem("vip_fail", n);
+      if (n >= MAX_TRIES) { localStorage.setItem("vip_lock", Date.now() + LOCK_MS); showLock(); }
+      else $("codeMsg").textContent = "Enter the correct VIP code to see the premium story";
     }
   }
 
