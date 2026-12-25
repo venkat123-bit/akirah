@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#120f0a">
+<title>Story Library</title>
+<style>html,body{background:#120f0a;margin:0;height:100%}</style>
+<script>
+  // Any unknown address (for example a reloaded chat address) goes back to the stories.
+  var base = "/";
+  if (/\.github\.io$/.test(location.hostname)) { base = "/" + (location.pathname.split("/")[1] || "") + "/"; }
+  location.replace(base);
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=/"></noscript>
+</head><body></body></html>
