@@ -79,7 +79,7 @@
     snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
     menu.append(bigger, smaller, snowBtn, el("hr"));
     const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
-    const keyBtn = el("button", "item", "👑 VIP");
+    const keyBtn = el("button", "item", "Library Code");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
     box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="VIP code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
