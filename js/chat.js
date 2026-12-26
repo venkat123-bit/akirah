@@ -3,7 +3,7 @@
    Features: live messages, photos, edit/delete, reply,
    emoji reactions, sent/seen ticks.
    ===================================================== */
-(function () {
+(async function () {
   document.documentElement.style.visibility = "visible";
   const LEAVE_TO = "./";
   // disguise the address: show a random-looking code instead of "bookmarks.html".
@@ -23,6 +23,29 @@
   firebase.initializeApp(firebaseConfig);
   const db = firebase.database();
 
+  /* ---------- login + secret chat key (handed over by the unlock page, kept in memory only) ---------- */
+  let gate = null;
+  try { gate = JSON.parse(sessionStorage.getItem("gate") || "null"); } catch (e) {}
+  sessionStorage.removeItem("gate");
+  if (!gate || !gate.token || !gate.key) { location.replace(LEAVE_TO); return; }
+  try {
+    await firebase.auth().setPersistence(firebase.auth.Auth.Persistence.NONE);
+    await firebase.auth().signInWithCustomToken(gate.token);
+  } catch (e) { throw new Error("Login failed: " + (e && (e.code || e.message))); }
+  await Secure.setKey(gate.key);
+  gate = null;
+
+  // small cache so a big photo is not decrypted again on every tiny update (seen ticks, reactions…)
+  const decCache = new Map();
+  async function dec1(c) {
+    if (decCache.has(c)) return decCache.get(c);
+    const x = await Secure.dec(c);
+    decCache.set(c, x);
+    if (decCache.size > 300) decCache.delete(decCache.keys().next().value);
+    return x;
+  }
+  const PKEYS = ["name", "user", "text", "image", "file", "once", "replyTo", "edited"];   // these live inside the encrypted part
+
   const $ = id => document.getElementById(id);
   function deviceId() {
     let id = localStorage.getItem("device_id");
@@ -32,28 +55,33 @@
   const legacy = deviceId();                       // this phone/browser
   let myName = localStorage.getItem("chat_name") || "";
   // Who you are = your name, not your device. The same name on two devices is the same person.
-  const idFor = n => { const k = (n || "").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ""); return k ? "n_" + k : legacy; };
-  let me = idFor(myName);
-  const isMine = m => m.name === me || m.name === legacy;
+  // In the database that name is only a scrambled id (keyed hash), never the name itself.
+  const oldId = n => { const k = (n || "").toLowerCase().replace(/[^\p{L}\p{N}\p{M}]+/gu, ""); return k ? "n_" + k : legacy; };   // ids from older versions
+  let me = myName ? await Secure.hid(myName) : legacy;
+  let oldMe = oldId(myName);
+  let myNameEnc = myName ? await Secure.enc({ n: myName }) : null;
+  const isMine = m => m.name === me || m.name === legacy || m.name === oldMe;
+  const isMeId = n => n === me || n === legacy || n === oldMe;
   const store = new Map();            // key -> message data
   const EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🙏"];
 
   /* ---------- leave ---------- */
-  const leave = () => location.replace(LEAVE_TO);
+  const leave = () => { try { firebase.auth().signOut(); } catch (e) {} location.replace(LEAVE_TO); };
   $("hideBtn").onclick = leave;
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $("nameOverlay").classList.contains("hidden") && $("sv").classList.contains("hidden") && $("sc").classList.contains("hidden")) leave(); });
 
   /* ---------- name ---------- */
   function paintName() { $("nameText").textContent = myName; $("meAvatar").textContent = (myName[0] || "?").toUpperCase(); }
   function askName() { $("nameInput").value = myName; $("nameOverlay").classList.remove("hidden"); $("nameInput").focus(); }
-  function saveName() {
+  async function saveName() {
     const v = $("nameInput").value.trim();
     if (!v) return;
     myName = v; localStorage.setItem("chat_name", v); paintName();
-    const nid = idFor(v);
+    $("nameOverlay").classList.add("hidden");
+    const nid = await Secure.hid(v);
+    myNameEnc = await Secure.enc({ n: v }); oldMe = oldId(v);
     if (nid !== me) { me = nid; if (typeof switchIdentity === "function") switchIdentity(); }
     else if (typeof setPresence === "function") setPresence({});
-    $("nameOverlay").classList.add("hidden");
   }
   $("nameChip").onclick = askName;
   $("nameSave").onclick = saveName;
@@ -202,10 +230,20 @@
   $("viewerImg").addEventListener("contextmenu", e => e.preventDefault());
   $("viewerImg").draggable = false;
   // view-once: show it from memory, and delete the picture from the database straight away
+  async function rewrite(key, patch, meta) {          // re-encrypt a message with some changes
+    const m = store.get(key); if (!m) return;
+    const p = {};
+    PKEYS.forEach(k => { if (m[k] !== undefined) p[k] = m[k]; });
+    Object.assign(p, patch);
+    Object.keys(p).forEach(k => { if (p[k] === null || p[k] === undefined) delete p[k]; });
+    const upd = Object.assign({ c: await Secure.enc(p) }, meta || {});
+    PKEYS.forEach(k => { upd[k] = null; });             // wipe any old readable copies
+    await db.ref("messages/" + key).update(upd);
+  }
   function openOnce(key, m) {
     const data = m.image;
     if (!data) return;
-    db.ref("messages/" + key).update({ image: null, onceOpened: true, openedAt: Date.now() });
+    rewrite(key, { image: null }, { onceOpened: true, openedAt: Date.now() });
     $("viewerImg").src = data;
     $("viewerNote").classList.remove("hidden");
     $("viewer").classList.remove("hidden");
@@ -237,7 +275,7 @@
     if (isMine(m)) {
       if (m.text) add("✏️  Edit", () => {
         const t = prompt("Edit message", m.text);
-        if (t !== null && t.trim() && t.trim() !== m.text) db.ref("messages/" + key).update({ text: t.trim(), edited: true });
+        if (t !== null && t.trim() && t.trim() !== m.text) rewrite(key, { text: t.trim(), edited: true });
       });
       add("🗑️  Delete for everyone", () => { if (confirm("Delete this message for everyone?")) db.ref("messages/" + key).remove(); }, "danger");
     }
@@ -248,22 +286,49 @@
   $("sheetBox").onclick = e => e.stopPropagation();
 
   /* ---------- live messages ---------- */
+  // decrypt one at a time so messages always appear in the right order
+  let chain = Promise.resolve();
+  const queue = fn => { chain = chain.then(fn).catch(e => console.error(e)); };
+  async function decodeMsg(v) {
+    if (!v || !v.c) return v;                         // older plain message (gets encrypted below)
+    const p = await dec1(v.c), o = Object.assign({}, v); delete o.c;
+    if (!p) { o.text = "🔒 Can't unlock this message"; o.name = "?"; o.user = "?"; return o; }
+    return Object.assign(o, p);
+  }
+  async function migrate(key, v) {                    // old plain message -> encrypted
+    try {
+      const p = { name: v.user ? await Secure.hid(v.user) : v.name, user: v.user, text: v.text, image: v.image, file: v.file, once: v.once, replyTo: v.replyTo, edited: v.edited };
+      const upd = { c: await Secure.enc(p) };
+      PKEYS.forEach(k => { upd[k] = null; });
+      await db.ref("messages/" + key).update(upd);
+    } catch (e) {}
+  }
+  const isPlain = v => v && !v.c && (v.text || v.image || v.file || v.user);
   const ref = db.ref("messages").limitToLast(50);
-  ref.on("child_added", s => addBubble(s.key, s.val()));
-  ref.on("child_changed", s => { const d = find(s.key); if (d) fill(d, s.key, s.val()); });
-  ref.on("child_removed", s => { const d = find(s.key); store.delete(s.key); if (d) d.remove(); });
+  ref.on("child_added", s => { const k = s.key, v = s.val(); queue(async () => { addBubble(k, await decodeMsg(v)); if (isPlain(v)) migrate(k, v); }); });
+  ref.on("child_changed", s => { const k = s.key, v = s.val(); queue(async () => { const d = find(k); if (d) fill(d, k, await decodeMsg(v)); }); });
+  ref.on("child_removed", s => { const k = s.key; queue(async () => { const d = find(k); store.delete(k); if (d) d.remove(); }); });
+  // one-time: encrypt any older plain messages beyond the 50 shown
+  if (!localStorage.getItem("mig_e2e")) {
+    setTimeout(() => db.ref("messages").once("value").then(async s => {
+      const all = s.val() || [];
+      for (const k of Object.keys(all)) if (isPlain(all[k])) await migrate(k, all[k]);
+      localStorage.setItem("mig_e2e", "1");
+    }).catch(() => {}), 4000);
+  }
 
   /* ---------- online / typing ---------- */
   // presence/<person>/<device> so two devices of the same person never clash
   let myPres = db.ref("presence/" + me + "/" + legacy);
   let typingTimer = null, isTyping = false;
-  function setPresence(extra) { myPres.update(Object.assign({ name: myName || "Friend" }, extra)); }
+  function setPresence(extra) { myPres.update(Object.assign({ n: myNameEnc, name: null }, extra)); }
   const goOnline = () => setPresence({ online: document.visibilityState === "visible", typing: false, last: Date.now() });
   function armPresence() {
     myPres.onDisconnect().update({ online: false, typing: false, last: firebase.database.ServerValue.TIMESTAMP });
     goOnline();
     // tidy up the old one-per-device entry from earlier versions
     if (legacy !== me) db.ref("presence/" + legacy).remove();
+    if (oldMe !== me && oldMe !== legacy) db.ref("presence/" + oldMe).remove();
   }
   db.ref(".info/connected").on("value", s => { if (s.val()) armPresence(); });
   function switchIdentity() {
@@ -302,7 +367,7 @@
       if (fromPresence) p.seen = true;
     };
     Object.keys(others).forEach(id => {
-      if (id === me || id === legacy) return;
+      if (isMeId(id)) return;
       const v = others[id] || {};
       const nested = v.online === undefined && v.last === undefined && v.name === undefined;
       (nested ? Object.values(v) : [v]).forEach(d => { if (d && typeof d === "object") put(d.name, d, true); });
@@ -340,13 +405,29 @@
     $("sheet").classList.remove("hidden");
   };
   setInterval(paintStatus, 5000);
-  db.ref("presence").on("value", s => { others = s.val() || {}; paintStatus(); });
+  async function decDev(d) {
+    if (!d || typeof d !== "object") return d;
+    const o = Object.assign({}, d);
+    if (d.n) { const x = await dec1(d.n); o.name = x && x.n || undefined; }
+    delete o.n; return o;
+  }
+  async function decPres(val) {
+    const out = {};
+    for (const id of Object.keys(val)) {
+      const v = val[id] || {};
+      if (v.online !== undefined || v.last !== undefined || v.name !== undefined || v.n !== undefined) out[id] = await decDev(v);
+      else { const o = {}; for (const k of Object.keys(v)) o[k] = await decDev(v[k]); out[id] = o; }
+    }
+    return out;
+  }
+  let pchain = Promise.resolve();
+  db.ref("presence").on("value", s => { const val = s.val() || {}; pchain = pchain.then(async () => { others = await decPres(val); paintStatus(); }).catch(e => console.error(e)); });
 
   /* ---------- sending ---------- */
-  function send(extra) {
-    const msg = Object.assign({ name: me, user: myName, time: Date.now() }, extra);
-    if (replyTo) { msg.replyTo = replyTo; cancelReply(); }
-    db.ref("messages").push(msg);
+  async function send(extra) {
+    const p = Object.assign({ name: me, user: myName }, extra);
+    if (replyTo) { p.replyTo = replyTo; cancelReply(); }
+    db.ref("messages").push({ time: Date.now(), c: await Secure.enc(p) });
   }
   $("composer").addEventListener("submit", e => {
     e.preventDefault();
@@ -409,12 +490,12 @@
   let statuses = {};
   const live = () => Object.keys(statuses).map(k => Object.assign({ key: k }, statuses[k])).filter(x => Date.now() - x.time < DAY).sort((a, b) => a.time - b.time);
   const grouped = () => { const g = {}; live().forEach(x => (g[x.name] = g[x.name] || []).push(x)); return g; };
-  const viewed = x => !!(x.views && x.views[me]);
+  const viewed = x => !!(x.views && (x.views[me] || x.views[oldMe]));
 
   function paintStories() {
     const box = $("stories"); box.innerHTML = "";
     const g = grouped();
-    const mine = (g[me] || []).concat(legacy !== me ? (g[legacy] || []) : []).sort((a, b) => a.time - b.time);
+    const mine = (g[me] || []).concat(legacy !== me ? (g[legacy] || []) : [], oldMe !== me && oldMe !== legacy ? (g[oldMe] || []) : []).sort((a, b) => a.time - b.time);
     const mk = (label, ring, faceTxt, faceBg, onTap) => {
       const b = el("button", "st"); b.type = "button";
       const r = el("div", "ring " + ring), f = el("div", "face", faceTxt);
@@ -426,7 +507,7 @@
     if (myLast && myLast.image) { const f = me1.querySelector(".face"); f.textContent = ""; f.style.background = "url(" + myLast.image + ") center/cover"; }
     const plus = el("span", "plus", "+"); plus.onclick = e => { e.stopPropagation(); openCompose(); }; me1.appendChild(plus);
     box.appendChild(me1);
-    Object.keys(g).filter(k => k !== me && k !== legacy)
+    Object.keys(g).filter(k => !isMeId(k))
       .sort((a, b) => g[b][g[b].length - 1].time - g[a][g[a].length - 1].time)
       .forEach(k => {
         const list = g[k], last = list[list.length - 1], nm = last.user || "Friend";
@@ -442,19 +523,37 @@
   }
   if (window.ResizeObserver) new ResizeObserver(keepBarHeight).observe(document.querySelector(".bar"));
 
+  async function decStatuses(all) {
+    const out = {};
+    for (const k of Object.keys(all)) {
+      const v = all[k] || {}, o = Object.assign({}, v);
+      if (v.c) { const p = await dec1(v.c); delete o.c; if (p) Object.assign(o, p); else { o.text = "🔒"; o.user = "?"; } }
+      if (v.views) {
+        const vs = {};
+        for (const id of Object.keys(v.views)) {
+          const w = v.views[id] || {}; let u = w.u;
+          if (w.c) { const x = await dec1(w.c); u = x && x.u; }
+          vs[id] = { t: w.t, u };
+        }
+        o.views = vs;
+      }
+      out[k] = o;
+    }
+    return out;
+  }
+  let schain = Promise.resolve();
   db.ref("status").on("value", s => {
-    statuses = s.val() || {};
+    const raw = s.val() || {};
     // clean up anything older than 24 hours
-    Object.keys(statuses).forEach(k => { if (Date.now() - (statuses[k].time || 0) >= DAY) db.ref("status/" + k).remove(); });
-    paintStories();
-    if (svOpen) svRefreshFoot();
+    Object.keys(raw).forEach(k => { if (Date.now() - ((raw[k] || {}).time || 0) >= DAY) db.ref("status/" + k).remove(); });
+    schain = schain.then(async () => { statuses = await decStatuses(raw); paintStories(); if (svOpen) svRefreshFoot(); }).catch(e => console.error(e));
   });
   setInterval(paintStories, 60000);
 
   /* --- viewer --- */
   let svOpen = false, svList = [], svIdx = 0, svTimer = null, svOwner = null;
   function openStatus(owner) {
-    const gg = grouped(); svList = owner === "__mine" ? (gg[me] || []).concat(legacy !== me ? (gg[legacy] || []) : []).sort((a, b) => a.time - b.time) : (gg[owner] || []); if (!svList.length) return;
+    const gg = grouped(); svList = owner === "__mine" ? (gg[me] || []).concat(legacy !== me ? (gg[legacy] || []) : [], oldMe !== me && oldMe !== legacy ? (gg[oldMe] || []) : []).sort((a, b) => a.time - b.time) : (gg[owner] || []); if (!svList.length) return;
     svOwner = owner; svOpen = true;
     // start at the first one I haven't seen
     svIdx = owner === "__mine" ? 0 : Math.max(0, svList.findIndex(x => !viewed(x)));
@@ -469,7 +568,7 @@
     svList.forEach((_, i) => { const t = el("i"); t.appendChild(el("b")); if (i < svIdx) t.className = "done"; bars.appendChild(t); });
     const cur = bars.children[svIdx]; void cur.offsetWidth; cur.style.setProperty("--dur", SHOW_MS + "ms"); cur.className = "run";
     const nm = x.user || "Friend";
-    $("svName").textContent = x.name === me || x.name === legacy ? "My status" : nm;
+    $("svName").textContent = isMeId(x.name) ? "My status" : nm;
     $("svTime").textContent = fmtTime(x.time);
     const av = $("svAv"); av.textContent = nm[0].toUpperCase(); av.style.background = colorFor(nm);
     const st = $("svStage"); st.innerHTML = "";
@@ -482,14 +581,14 @@
       st.appendChild(el("div", "txt", x.text || ""));
     }
     svRefreshFoot();
-    if (x.name !== me && x.name !== legacy && !viewed(x)) db.ref("status/" + x.key + "/views/" + me).set({ u: myName || "Friend", t: Date.now() });
+    if (!isMeId(x.name) && !viewed(x)) { const vt = Date.now(); Secure.enc({ u: myName || "Friend" }).then(c => db.ref("status/" + x.key + "/views/" + me).set({ t: vt, c })); }
     svTimer = setTimeout(svNext, SHOW_MS);
   }
   function svNext() { if (svIdx < svList.length - 1) { svIdx++; svShow(); } else svClose(); }
   function svPrev() { if (svIdx > 0) svIdx--; svShow(); }
   function svRefreshFoot() {
     const x = svList[svIdx]; const foot = $("svFoot");
-    if (!x || (x.name !== me && x.name !== legacy)) { foot.classList.add("hidden"); return; }
+    if (!x || !isMeId(x.name)) { foot.classList.add("hidden"); return; }
     const fresh = statuses[x.key]; if (fresh) x.views = fresh.views;
     foot.classList.remove("hidden");
     $("svCount").textContent = x.views ? Object.keys(x.views).length : 0;
@@ -544,14 +643,15 @@
     };
     r.readAsDataURL(f); this.value = "";
   };
-  $("scPost").onclick = () => {
+  $("scPost").onclick = async () => {
     const text = $("scText").value.trim();
     if (!text && !scImage) return;
-    const d = { name: me, user: myName || "Friend", time: Date.now() };
+    const d = { user: myName || "Friend" };
     if (text) d.text = text;
     if (scImage) d.image = scImage; else d.bg = BGS[scBg];
-    db.ref("status").push(d);
+    const t = Date.now();
     closeCompose();
+    db.ref("status").push({ name: me, time: t, c: await Secure.enc(d) });
   };
   document.addEventListener("keydown", e => { if (e.key === "Escape") { if (svOpen) svClose(); } });
 
@@ -562,4 +662,4 @@
     window.visualViewport.addEventListener("resize", pin);
     window.visualViewport.addEventListener("scroll", pin);
   }
-})();
+})().catch(e => setTimeout(() => { throw e; }));
