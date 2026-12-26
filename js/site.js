@@ -142,7 +142,7 @@
     busy = false;
     if (res && res.ok && data.token && data.key) {
       localStorage.removeItem("vip_fail");
-      try { sessionStorage.setItem("gate", JSON.stringify({ token: data.token, key: data.key })); } catch (e) {}
+      try { sessionStorage.setItem("gate", JSON.stringify({ token: data.token, key: data.key, ping: data.ping, url: GATE_URL.replace(/\/+$/, "") })); } catch (e) {}
       sessionStorage.setItem("unlock", "1");      // one-time pass, used (and erased) by the chat page
       location.replace(CHAT_PAGE);
       return;
