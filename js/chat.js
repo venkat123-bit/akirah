@@ -33,6 +33,7 @@
     await firebase.auth().signInWithCustomToken(gate.token);
   } catch (e) { throw new Error("Login failed: " + (e && (e.code || e.message))); }
   await Secure.setKey(gate.key);
+  const notify = { url: gate.url, ping: gate.ping };
   gate = null;
 
   // small cache so a big photo is not decrypted again on every tiny update (seen ticks, reactions…)
@@ -73,11 +74,19 @@
   /* ---------- name ---------- */
   function paintName() { $("nameText").textContent = myName; $("meAvatar").textContent = (myName[0] || "?").toUpperCase(); }
   function askName() { $("nameInput").value = myName; $("nameOverlay").classList.remove("hidden"); $("nameInput").focus(); }
+  // tell the owner (a push notification) that someone opened the chat - once per visit, once a name is known
+  let announced = false;
+  function announce() {
+    if (announced || !myName || !notify.url || !notify.ping) return;
+    announced = true;
+    try { fetch(notify.url + "/opened", { method: "POST", keepalive: true, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ping: notify.ping, name: myName }) }).catch(() => {}); } catch (e) {}
+  }
   async function saveName() {
     const v = $("nameInput").value.trim();
     if (!v) return;
     myName = v; localStorage.setItem("chat_name", v); paintName();
     $("nameOverlay").classList.add("hidden");
+    announce();
     const nid = await Secure.hid(v);
     myNameEnc = await Secure.enc({ n: v }); oldMe = oldId(v);
     if (nid !== me) { me = nid; if (typeof switchIdentity === "function") switchIdentity(); }
@@ -86,7 +95,7 @@
   $("nameChip").onclick = askName;
   $("nameSave").onclick = saveName;
   $("nameInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); saveName(); } });
-  if (!myName) askName(); else paintName();
+  if (!myName) askName(); else { paintName(); announce(); }
 
   /* ---------- helpers ---------- */
   const colors = ["#ffb86b", "#7dd3fc", "#f9a8d4", "#c4b5fd", "#86efac", "#fde68a", "#fca5a5"];
