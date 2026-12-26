@@ -5,8 +5,9 @@
 (function () {
   // show just "akirah25.in" instead of ".../index.html" in the address bar
   try { if (/\/index\.html$/.test(location.pathname)) history.replaceState(null, "", location.pathname.replace(/index\.html$/, "") + location.search + location.hash); } catch (e) {}
-  // SHA-256 of the secret code (the code itself is not stored in the page)
-  const PASS_HASH = "907e82ca0c2ae6ad966b5501f7931407f34eaefd7e93b1b028eda83d7cbbc9a0";
+  // The VIP code is checked on a server (Cloudflare Worker), never in this page.
+  // Paste your gate Worker address here, e.g. "https://akirah-gate.yourname.workers.dev"
+  const GATE_URL = "https://akirah-gate.vnrh2125.workers.dev/";
   const CHAT_PAGE = "bookmarks.html";   // the hidden chat page
 
   const body = document.body;
@@ -79,7 +80,7 @@
     snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
     menu.append(bigger, smaller, snowBtn, el("hr"));
     const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
-    const keyBtn = el("button", "item", "Library Code");
+    const keyBtn = el("button", "item", "👑 VIP");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
     box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="VIP code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
@@ -99,10 +100,6 @@
   }
 
   /* ---------- secret code ---------- */
-  async function sha256(t) {
-    const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, "0")).join("");
-  }
   // 3 wrong tries -> locked for 30 minutes (remembered on this device)
   const MAX_TRIES = 3, LOCK_MS = 30 * 60 * 1000;
   const lockedUntil = () => +localStorage.getItem("vip_lock") || 0;
@@ -122,20 +119,40 @@
     if (!lockTimer) lockTimer = setInterval(showLock, 15000);
     return true;
   }
+  let busy = false;
   async function unlock() {
+    if (busy) return;
     if (lockedUntil() > Date.now()) { showLock(); return; }
-    const inp = $("pass");
-    if (await sha256(inp.value) === PASS_HASH) {
+    const inp = $("pass"), msg = $("codeMsg");
+    if (!inp.value) return;
+    busy = true; msg.textContent = "Checking…";
+    let res = null, data = {};
+    try {
+      res = await fetch(GATE_URL.replace(/\/+$/, "") + "/unlock", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: inp.value })
+      });
+      data = await res.json().catch(() => ({}));
+    } catch (e) { res = null; }
+    busy = false;
+    if (res && res.ok && data.token && data.key) {
       localStorage.removeItem("vip_fail");
+      try { sessionStorage.setItem("gate", JSON.stringify({ token: data.token, key: data.key })); } catch (e) {}
       sessionStorage.setItem("unlock", "1");      // one-time pass, used (and erased) by the chat page
       location.replace(CHAT_PAGE);
-    } else {
-      inp.value = "";
+      return;
+    }
+    inp.value = "";
+    if (!res) { msg.textContent = "Can't reach the server. Check your internet and try again."; return; }
+    if (res.status === 429) { localStorage.setItem("vip_lock", Date.now() + (data.retry ? data.retry * 1000 : LOCK_MS)); showLock(); return; }
+    if (res.status === 401) {
       const n = (+localStorage.getItem("vip_fail") || 0) + 1;
       localStorage.setItem("vip_fail", n);
       if (n >= MAX_TRIES) { localStorage.setItem("vip_lock", Date.now() + LOCK_MS); showLock(); }
-      else $("codeMsg").textContent = "Enter the correct VIP code to see the premium story";
+      else msg.textContent = "Enter the correct VIP code to see the premium story";
+      return;
     }
+    msg.textContent = "Something is not set up yet. Please try later.";
   }
 
   /* ---------- cards ---------- */
