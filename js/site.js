@@ -80,12 +80,17 @@
     snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
     menu.append(bigger, smaller, snowBtn, el("hr"));
     const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
-    const keyBtn = el("button", "item", "Library Code");
+    const keyBtn = el("button", "item", "📚 Library code");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
-    box.innerHTML = '<input id="pass" type="password" inputmode="text" placeholder="Library Code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
+    box.innerHTML = '<input id="pass" type="password" inputmode="text" placeholder="Library code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
     menu.append(keyBtn, box);
 
+    if (page === "home") {
+      body.classList.add("ph");
+      const sync = () => h.classList.toggle("solid", window.scrollY > 40);
+      window.addEventListener("scroll", sync, { passive: true }); sync();
+    }
     $("top").append(h, menu);
     $("goBtn").onclick = unlock;
     if (lockedUntil() > Date.now()) showLock();
@@ -149,7 +154,7 @@
       const n = (+localStorage.getItem("vip_fail") || 0) + 1;
       localStorage.setItem("vip_fail", n);
       if (n >= MAX_TRIES) { localStorage.setItem("vip_lock", Date.now() + LOCK_MS); showLock(); }
-      else msg.textContent = "Enter the correct Library Code to see the premium story";
+      else msg.textContent = "Enter the correct library code to see the premium story";
       return;
     }
     msg.textContent = "Something is not set up yet. Please try later.";
@@ -158,34 +163,94 @@
   /* ---------- cards ---------- */
   function card(s) {
     const a = el("a", "card"); a.href = readUrl(s, 0);
-    a.innerHTML = s.chapters[0].art;
+    const pic = el("div", "poster"); pic.innerHTML = s.chapters[0].art; a.appendChild(pic);
     const info = el("div", "info");
-    info.append(el("b", "", s.title), el("span", "", s.blurb), el("em", "", s.chapters.length + " chapters"));
+    info.append(el("b", "", s.title), el("span", "", s.blurb), el("em", "", catById(s.cat).name + " · " + s.chapters.length + " chapters"));
     a.appendChild(info);
     a.appendChild(heart(s.id));
     return a;
   }
+  const mins = s => Math.max(2, Math.round(s.chapters.reduce((n, c) => n + c.text.join(" ").split(/\s+/).length, 0) / 200));
 
   /* ---------- pages ---------- */
   function renderHome() {
-    const m = $("main");
-    const hero = el("section", "hero");
-    hero.append(el("h1", "", "Story Library"), el("p", "", "Short illustrated stories in every flavour. Pick a shelf and start reading."));
+    const m = $("main"); m.classList.add("home");
+
+    // billboard: one featured story per shelf, fades from one to the next
+    const feat = CATEGORIES.map(c => STORIES.find(s => s.cat === c.id)).filter(Boolean);
+    const bb = el("section", "billboard");
+    const slides = feat.map((s, i) => {
+      const sl = el("div", "bb-slide" + (i === 0 ? " on" : ""));
+      const art = el("div", "bb-art"); art.innerHTML = s.chapters[0].art;
+      const svg = art.querySelector("svg");
+      if (svg) { svg.setAttribute("preserveAspectRatio", "xMidYMid slice"); svg.removeAttribute("width"); svg.removeAttribute("height"); }
+      const txt = el("div", "bb-text");
+      txt.append(
+        el("div", "bb-tag", "FEATURED · " + catById(s.cat).icon + " " + catById(s.cat).name),
+        el("h1", "", s.title),
+        el("p", "bb-blurb", s.blurb),
+        el("div", "bb-meta", s.chapters.length + " chapters · about " + mins(s) + " min read")
+      );
+      const row = el("div", "bb-actions");
+      const play = el("a", "btn play", "▶  Read now"); play.href = readUrl(s, 0);
+      const more = el("a", "btn ghost", "More " + catById(s.cat).name); more.href = catById(s.cat).page;
+      row.append(play, more, heart(s.id));
+      txt.appendChild(row);
+      sl.append(art, el("div", "bb-shade"), txt);
+      bb.appendChild(sl);
+      return sl;
+    });
+    const dots = el("div", "bb-dots");
+    let cur = 0, timer = null;
+    const show = i => {
+      cur = (i + slides.length) % slides.length;
+      slides.forEach((sl, k) => sl.classList.toggle("on", k === cur));
+      [...dots.children].forEach((d, k) => d.classList.toggle("on", k === cur));
+    };
+    const run = () => { clearInterval(timer); timer = setInterval(() => { if (document.visibilityState === "visible") show(cur + 1); }, 7000); };
+    slides.forEach((_, i) => { const d = el("button", i === 0 ? "on" : ""); d.type = "button"; d.setAttribute("aria-label", "Show story " + (i + 1)); d.onclick = () => { show(i); run(); }; dots.appendChild(d); });
+    bb.appendChild(dots);
+    let sx = 0;                                     // swipe to change
+    bb.addEventListener("touchstart", e => { sx = e.touches[0].clientX; }, { passive: true });
+    bb.addEventListener("touchend", e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 50) { show(cur + (dx < 0 ? 1 : -1)); run(); } }, { passive: true });
+    run();
+    m.parentNode.insertBefore(bb, m);
+
+    // search + shelf pills
+    const bar = el("div", "findbar");
+    const box = el("div", "searchbox");
+    const inp = el("input"); inp.id = "q"; inp.type = "search"; inp.placeholder = "Search stories"; inp.autocomplete = "off";
+    box.append(el("span", "mag", "🔍"), inp);
     const chips = el("div", "chips");
     CATEGORIES.forEach(c => { const a = el("a", "chip", c.icon + " " + c.name); a.href = c.page; chips.appendChild(a); });
-    hero.appendChild(chips);
-    m.appendChild(hero);
-    const cont = el("div"); cont.id = "continue"; const fav = el("div"); fav.id = "favs"; m.append(cont, fav);
+    bar.append(box, chips);
+    m.appendChild(bar);
+
+    const results = el("div"); results.id = "results"; results.className = "hidden";
+    const shelves = el("div"); shelves.id = "shelves";
+    const cont = el("div"); cont.id = "continue"; const fav = el("div"); fav.id = "favs";
+    shelves.append(cont, fav);
+    m.append(results, shelves);
     renderContinue(); renderFavs();
     CATEGORIES.forEach(c => {
       const list = STORIES.filter(s => s.cat === c.id);
       if (!list.length) return;
       const head = el("div", "shelf-head");
       head.append(el("h2", "", c.icon + " " + c.name));
-      const more = el("a", "", "See all →"); more.href = c.page; head.appendChild(more);
-      const grid = el("div", "shelf");
-      list.slice(0, 3).forEach(s => grid.appendChild(card(s)));
-      m.append(head, grid);
+      const more = el("a", "", "See all ›"); more.href = c.page; head.appendChild(more);
+      const row = el("div", "row");
+      list.forEach(s => row.appendChild(card(s)));
+      shelves.append(head, row);
+    });
+
+    inp.addEventListener("input", () => {
+      const t = inp.value.trim().toLowerCase();
+      shelves.classList.toggle("hidden", !!t); results.classList.toggle("hidden", !t);
+      if (!t) return;
+      const hits = STORIES.filter(s => (s.title + " " + s.blurb + " " + catById(s.cat).name).toLowerCase().indexOf(t) !== -1);
+      results.innerHTML = "";
+      results.appendChild(el("div", "shelf-head")).appendChild(el("h2", "", hits.length ? hits.length + " result" + (hits.length > 1 ? "s" : "") : "Nothing found"));
+      const g = el("div", "shelf"); hits.forEach(s => g.appendChild(card(s))); results.appendChild(g);
     });
   }
 
@@ -210,7 +275,7 @@
     const list = favs().map(id => STORIES.find(s => s.id === id)).filter(Boolean);
     if (!list.length) return;
     const head = el("div", "shelf-head"); head.append(el("h2", "", "♥ Favourites"));
-    const grid = el("div", "shelf"); list.forEach(st => grid.appendChild(card(st)));
+    const grid = el("div", "row"); list.forEach(st => grid.appendChild(card(st)));
     box.append(head, grid);
   }
 
