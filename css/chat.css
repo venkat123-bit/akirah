@@ -116,7 +116,6 @@ button { font-family: inherit; }
 /* online / typing status in the top bar */
 #status { flex: 1; min-width: 0; text-align: center; font-size: 12px; color: #8a97b0; padding: 0 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #status.online { color: #4be08a; }
-#status.online::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 6px; border-radius: 50%; background: #25c36a; box-shadow: 0 0 6px #25c36a; vertical-align: 1px; }
 #status.typing { color: #7fe3ff; font-style: italic; }
 #status.off { color: #7d89a3; }
 #sheetBox .seeninfo { padding: 6px 12px 8px; font-size: 13px; color: #9fb0cc; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
@@ -201,3 +200,45 @@ button { font-family: inherit; }
 .people .pinfo small { font-size: 12px; color: var(--muted); }
 .people .pinfo small.online { color: #4be08a; }
 .people .pinfo small.typing { color: #7fe3ff; }
+
+/* =====================================================
+   3D touches
+   ===================================================== */
+/* 2) bubbles: new messages tip in with depth and a soft shadow */
+.msg { animation: none; box-shadow: 0 2px 6px rgba(0, 0, 0, .3), inset 0 1px 0 rgba(255, 255, 255, .13), inset 0 -1px 0 rgba(0, 0, 0, .18); }
+.msg.me { transform-origin: 100% 100%; }
+.msg.other { transform-origin: 0 100%; }
+.msg.fresh { animation: pop3d .55s cubic-bezier(.2, .9, .3, 1.15) backwards; }
+@keyframes pop3d {
+  0% { opacity: 0; transform: perspective(700px) translateY(22px) rotateX(-55deg) scale(.86); box-shadow: 0 0 0 rgba(0, 0, 0, 0); }
+  60% { opacity: 1; }
+  100% { opacity: 1; transform: perspective(700px) translateY(0) rotateX(0) scale(1); }
+}
+
+/* 3) view-once photo: a card that flips */
+.once.open { transform-style: preserve-3d; }
+.once.flipout { animation: flipout .26s ease-in forwards; }
+@keyframes flipout { to { transform: perspective(500px) rotateY(90deg); opacity: .4; } }
+#viewerImg.flipin { animation: flipin .38s cubic-bezier(.2, .8, .3, 1) both; }
+#viewerImg.flipbk { animation: flipbk .28s ease-in both; }
+@keyframes flipin { from { transform: perspective(900px) rotateY(-90deg) scale(.8); opacity: 0; } to { transform: perspective(900px) rotateY(0) scale(1); opacity: 1; } }
+@keyframes flipbk { from { transform: perspective(900px) rotateY(0) scale(1); opacity: 1; } to { transform: perspective(900px) rotateY(90deg) scale(.8); opacity: 0; } }
+
+/* 4) reactions fly up and spin */
+.fly { position: fixed; z-index: 80; font-size: 30px; pointer-events: none; will-change: transform, opacity; text-shadow: 0 6px 12px rgba(0, 0, 0, .35); animation: flyup 1.5s ease-out both; }
+@keyframes flyup {
+  0% { opacity: 0; transform: translate(-50%, -50%) perspective(400px) rotateY(0) scale(.5); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), -210px) perspective(400px) rotateY(var(--spin, 720deg)) scale(1.9); }
+}
+
+/* 6) online orb: a little glass sphere */
+#status .orb { display: inline-block; position: relative; width: 12px; height: 12px; margin-right: 7px; border-radius: 50%; vertical-align: -1px; background: radial-gradient(circle at 32% 28%, #fff 0, #cfd6e4 18%, #7d89a3 55%, #3a4358 100%); box-shadow: 0 1px 3px rgba(0, 0, 0, .5); }
+#status.online .orb { background: radial-gradient(circle at 32% 28%, #fff 0, #aaffcf 16%, #25c36a 52%, #0a6a37 100%); box-shadow: 0 0 10px rgba(37, 195, 106, .8), 0 1px 3px rgba(0, 0, 0, .5); animation: orbpulse 2s ease-in-out infinite; }
+#status.online .orb::after, #status.typing .orb::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 1.5px solid currentColor; opacity: 0; animation: orbring 2s ease-out infinite; }
+#status.online .orb::after { color: #25c36a; }
+#status.typing .orb { background: radial-gradient(circle at 32% 28%, #fff 0, #bdeeff 16%, #38bdf8 52%, #075985 100%); box-shadow: 0 0 12px rgba(56, 189, 248, .9), 0 1px 3px rgba(0, 0, 0, .5); animation: orbbounce .7s ease-in-out infinite; }
+#status.typing .orb::after { color: #38bdf8; animation-duration: 1s; }
+@keyframes orbpulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@keyframes orbbounce { 0%, 100% { transform: translateY(0) scale(1); } 50% { transform: translateY(-3px) scale(1.12); } }
+@keyframes orbring { 0% { transform: scale(1); opacity: .7; } 100% { transform: scale(2.6); opacity: 0; } }
