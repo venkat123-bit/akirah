@@ -28,7 +28,7 @@
     window.addEventListener("error", function (e) {
       var t = e.target && e.target.tagName;
       if (t === "SCRIPT") problem("A file did not load: " + (e.target.src || "").split("/").slice(-2).join("/") + ". Check that it is in the right folder on GitHub.");
-      else if (e.message) problem("Error: " + e.message);
+      else if (e.message) problem("Error: " + e.message + " (" + String(e.filename || "").split("/").slice(-2).join("/") + ", line " + e.lineno + ")");
     }, true);
     window.addEventListener("load", function () { setTimeout(function () { problem("Still waiting for js/chat.js. Try a hard refresh (Ctrl+Shift+R)."); }, 2500); });
   })();
