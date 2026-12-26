@@ -67,7 +67,13 @@
   const EMOJIS = ["❤️", "😂", "👍", "😮", "😢", "🙏"];
 
   /* ---------- leave ---------- */
-  const leave = () => { try { firebase.auth().signOut(); } catch (e) {} location.replace(LEAVE_TO); };
+  let leaving = false;
+  const leave = () => {
+    if (leaving) return; leaving = true;
+    const go = () => { try { firebase.auth().signOut(); } catch (e) {} location.replace(LEAVE_TO); };
+    // say "offline" while we are still logged in, then go
+    try { Promise.race([myPres.update({ n: myNameEnc, online: false, typing: false, last: firebase.database.ServerValue.TIMESTAMP }), new Promise(r => setTimeout(r, 900))]).then(go, go); } catch (e) { go(); }
+  };
   $("hideBtn").onclick = leave;
   document.addEventListener("keydown", e => { if (e.key === "Escape" && $("nameOverlay").classList.contains("hidden") && $("sv").classList.contains("hidden") && $("sc").classList.contains("hidden")) leave(); });
 
@@ -363,7 +369,8 @@
   let myPres = db.ref("presence/" + me + "/" + legacy);
   let typingTimer = null, isTyping = false;
   function setPresence(extra) { myPres.update(Object.assign({ n: myNameEnc, name: null }, extra)); }
-  const goOnline = () => setPresence({ online: document.visibilityState === "visible", typing: false, last: Date.now() });
+  const NOW = () => firebase.database.ServerValue.TIMESTAMP;
+  const goOnline = () => setPresence({ online: document.visibilityState === "visible", typing: false, last: NOW() });
   function armPresence() {
     myPres.onDisconnect().update({ online: false, typing: false, last: firebase.database.ServerValue.TIMESTAMP });
     goOnline();
@@ -382,9 +389,14 @@
   }
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") goOnline();
-    else setPresence({ online: false, typing: false, last: Date.now() });
+    else setPresence({ online: false, typing: false, last: NOW() });
   });
-  window.addEventListener("pagehide", () => setPresence({ online: false, typing: false, last: Date.now() }));
+  window.addEventListener("pagehide", () => setPresence({ online: false, typing: false, last: NOW() }));
+  // heartbeat: while the chat is open and visible, say "still here" every 30 s (so a crashed/closed tab quickly shows offline)
+  setInterval(() => { if (document.visibilityState === "visible" && !leaving) setPresence({ online: true, last: NOW() }); }, 30000);
+  let skew = 0; db.ref(".info/serverTimeOffset").on("value", v => { skew = v.val() || 0; });
+  const STALE = 100 * 1000;                           // no heartbeat for this long = offline
+  const fresh = o => (Date.now() + skew) - (o.last || 0) < STALE;
   function setTyping(v) { if (isTyping !== v) { isTyping = v; setPresence({ typing: v, online: true }); } }
   $("text").addEventListener("input", () => {
     if (!$("text").value) { clearTimeout(typingTimer); setTyping(false); return; }
@@ -402,8 +414,9 @@
       name = (name || "").trim(); if (!name) return;
       const k = name.toLowerCase(); if (k === mineName) return;          // that's me on another device
       const p = map[k] || (map[k] = { name: name, online: false, typing: false, last: 0, seen: false });
-      if (o.online) p.online = true;
-      if (o.online && o.typing) p.typing = true;
+      const on = o.online && (!fromPresence || fresh(o));
+      if (on) p.online = true;
+      if (on && o.typing) p.typing = true;
       if ((o.last || 0) > p.last) p.last = o.last;
       if (fromPresence) p.seen = true;
     };
