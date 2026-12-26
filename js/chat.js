@@ -105,11 +105,29 @@
   // keep the last message clear of the bottom bar (it grows when a reply is shown)
   if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty("--dock", $("dock").offsetHeight + "px")).observe($("dock"));
 
+  /* ---------- 3D touches ---------- */
+  let booted = false; setTimeout(() => { booted = true; }, 2500);       // only new messages animate in, not the whole history
+  // an emoji that rises from a message while spinning in 3D
+  function fly(emoji, anchor) {
+    const r = (anchor || $("messages")).getBoundingClientRect();
+    const n = emoji === "❤️" ? 4 : 3;
+    for (let i = 0; i < n; i++) {
+      const e = el("div", "fly", emoji);
+      e.style.left = (r.left + r.width * (0.3 + Math.random() * 0.4)) + "px";
+      e.style.top = (r.top + r.height / 2) + "px";
+      e.style.animationDelay = (i * 0.13) + "s";
+      e.style.setProperty("--dx", (Math.random() * 90 - 45) + "px");
+      e.style.setProperty("--spin", (540 + Math.random() * 540) + "deg");
+      document.body.appendChild(e);
+      setTimeout(() => e.remove(), 2000);
+    }
+  }
+
   /* ---------- reactions ---------- */
   function react(key, emoji) {
     const m = store.get(key); if (!m) return;
     const ref = db.ref("messages/" + key + "/reactions/" + me);
-    if (m.reactions && m.reactions[me] === emoji) ref.remove(); else ref.set(emoji);
+    if (m.reactions && m.reactions[me] === emoji) ref.remove(); else { ref.set(emoji); fly(emoji, find(key)); }
   }
 
   /* ---------- reply ---------- */
@@ -165,7 +183,7 @@
       const o = el("div", "once");
       if (m.onceOpened) { o.classList.add("done"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "Photo")); i.appendChild(el("small", "", "Opened" + (m.openedAt ? " · " + fmtTime(m.openedAt) : ""))); o.appendChild(i); }
       else if (mine) { o.classList.add("wait"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "View-once photo")); i.appendChild(el("small", "", "Not opened yet")); o.appendChild(i); }
-      else { o.classList.add("open"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "Photo")); i.appendChild(el("small", "", "Tap to view · once only")); o.appendChild(i); o.onclick = () => openOnce(key, m); }
+      else { o.classList.add("open"); o.appendChild(el("span", "ic", "👁")); const i = el("span"); i.appendChild(el("b", "", "Photo")); i.appendChild(el("small", "", "Tap to view · once only")); o.appendChild(i); o.onclick = () => { if (o.classList.contains("flipout")) return; o.classList.add("flipout"); setTimeout(() => openOnce(key, m), 260); }; }
       d.appendChild(o);
     } else if (m.image) {
       const img = el("img", "pic"); img.alt = "photo"; img.src = m.image;
@@ -207,7 +225,7 @@
     // swipe right = reply
     let sx = 0, sy = 0, dx = 0;
     d.ontouchstart = e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; };
-    d.ontouchmove = e => { const t = e.touches[0]; dx = t.clientX - sx; if (Math.abs(t.clientY - sy) > Math.abs(dx)) return; if (dx > 0 && dx < 90) d.style.transform = "translateX(" + dx + "px)"; };
+    d.ontouchmove = e => { const t = e.touches[0]; dx = t.clientX - sx; if (Math.abs(t.clientY - sy) > Math.abs(dx)) return; if (dx > 0 && dx < 90) d.style.transform = "perspective(700px) translateX(" + dx + "px) rotateY(" + (-dx / 4) + "deg)"; };
     d.ontouchend = () => { if (dx > 60) startReply(key); d.style.transform = ""; dx = 0; };
   }
 
@@ -220,13 +238,20 @@
     const d = document.createElement("div");
     d.dataset.key = key;
     fill(d, key, m);
+    if (booted) d.classList.add("fresh");
     box.appendChild(d);
     toBottom();
     if (!isMine(m) && !m.seen) { unseen.add(key); flushSeen(); }
   }
   const find = key => document.querySelector('#messages [data-key="' + key + '"]');
 
-  $("viewer").onclick = () => { $("viewer").classList.add("hidden"); $("viewerNote").classList.add("hidden"); $("viewerImg").src = ""; };
+  let viewerOnce = false;
+  const closeViewer = () => { viewerOnce = false; $("viewer").classList.add("hidden"); $("viewerNote").classList.add("hidden"); $("viewerImg").classList.remove("flipin", "flipbk"); $("viewerImg").src = ""; };
+  $("viewer").onclick = () => {
+    if (!viewerOnce) return closeViewer();
+    $("viewerImg").classList.remove("flipin"); $("viewerImg").classList.add("flipbk");      // flips back like a card
+    setTimeout(closeViewer, 280);
+  };
   $("viewerImg").addEventListener("contextmenu", e => e.preventDefault());
   $("viewerImg").draggable = false;
   // view-once: show it from memory, and delete the picture from the database straight away
@@ -244,6 +269,8 @@
     const data = m.image;
     if (!data) return;
     rewrite(key, { image: null }, { onceOpened: true, openedAt: Date.now() });
+    viewerOnce = true;
+    $("viewerImg").classList.remove("flipbk", "flipin"); void $("viewerImg").offsetWidth; $("viewerImg").classList.add("flipin");
     $("viewerImg").src = data;
     $("viewerNote").classList.remove("hidden");
     $("viewer").classList.remove("hidden");
@@ -306,7 +333,12 @@
   const isPlain = v => v && !v.c && (v.text || v.image || v.file || v.user);
   const ref = db.ref("messages").limitToLast(50);
   ref.on("child_added", s => { const k = s.key, v = s.val(); queue(async () => { addBubble(k, await decodeMsg(v)); if (isPlain(v)) migrate(k, v); }); });
-  ref.on("child_changed", s => { const k = s.key, v = s.val(); queue(async () => { const d = find(k); if (d) fill(d, k, await decodeMsg(v)); }); });
+  ref.on("child_changed", s => { const k = s.key, v = s.val(); queue(async () => {
+    const d = find(k); if (!d) return;
+    const before = (store.get(k) || {}).reactions || {}, nm = await decodeMsg(v);
+    fill(d, k, nm);
+    Object.keys(nm.reactions || {}).forEach(id => { if (!isMeId(id) && before[id] !== nm.reactions[id]) fly(nm.reactions[id], d); });
+  }); });
   ref.on("child_removed", s => { const k = s.key; queue(async () => { const d = find(k); store.delete(k); if (d) d.remove(); }); });
   // one-time: encrypt any older plain messages beyond the 50 shown
   if (!localStorage.getItem("mig_e2e")) {
@@ -385,7 +417,9 @@
     if (!list.length) { statusEl.className = ""; statusEl.innerHTML = ""; return; }
     const p = list[0];
     statusEl.className = (p.typing ? "typing" : p.online ? "online" : "off") + " tap";
-    statusEl.textContent = p.name + " · " + lastText(p) + (list.length > 1 ? "  ▾ +" + (list.length - 1) : "  ▾");
+    statusEl.textContent = "";
+    statusEl.appendChild(el("span", "orb"));
+    statusEl.appendChild(document.createTextNode(p.name + " · " + lastText(p) + (list.length > 1 ? "  ▾ +" + (list.length - 1) : "  ▾")));
   }
   // tap the status line: everyone and when they were last seen
   statusEl.onclick = () => {
