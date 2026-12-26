@@ -662,4 +662,13 @@
     window.visualViewport.addEventListener("resize", pin);
     window.visualViewport.addEventListener("scroll", pin);
   }
-})().catch(e => setTimeout(() => { throw e; }));
+})().catch(e => {
+  console.error(e);
+  const b = document.createElement("div");
+  b.style.cssText = "position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#7f1d1d;color:#fff;padding:12px 14px;border-radius:10px;font:14px/1.4 system-ui,sans-serif;white-space:pre-wrap";
+  const missing = [];
+  if (typeof Secure === "undefined") missing.push("js/secure.js did not load (upload it into the js folder)");
+  if (typeof firebase !== "undefined" && !firebase.auth) missing.push("bookmarks.html is the old version (it must include firebase-auth-compat.js)");
+  b.textContent = "Chat could not start.\n" + (missing.length ? missing.join("\n") + "\n" : "") + "Error: " + (e && (e.message || e));
+  document.body.appendChild(b);
+});
