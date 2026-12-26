@@ -12,6 +12,27 @@
   if (!sessionStorage.getItem("unlock")) { location.replace("./"); }
   sessionStorage.removeItem("unlock");
 </script>
+<script>
+  // Safety net: if the chat script fails to load or crashes, say so instead of showing a blank page.
+  (function () {
+    var shown = false;
+    function problem(msg) {
+      if (shown || getComputedStyle(document.documentElement).visibility !== "hidden") return;
+      shown = true;
+      document.documentElement.style.visibility = "visible";
+      var d = document.createElement("div");
+      d.style.cssText = "position:fixed;inset:0;background:#0b1220;color:#e8edf6;font:15px/1.5 system-ui,sans-serif;padding:28px;z-index:99";
+      d.innerHTML = "<b style='font-size:18px'>The page could not start</b><p style='opacity:.8'>" + msg + "</p><p><a href='./' style='color:#7fe3ff'>Back to the library</a></p>";
+      (document.body || document.documentElement).appendChild(d);
+    }
+    window.addEventListener("error", function (e) {
+      var t = e.target && e.target.tagName;
+      if (t === "SCRIPT") problem("A file did not load: " + (e.target.src || "").split("/").slice(-2).join("/") + ". Check that it is in the right folder on GitHub.");
+      else if (e.message) problem("Error: " + e.message);
+    }, true);
+    window.addEventListener("load", function () { setTimeout(function () { problem("Still waiting for js/chat.js. Try a hard refresh (Ctrl+Shift+R)."); }, 2500); });
+  })();
+</script>
 <link rel="stylesheet" href="css/chat.css">
 </head>
 <body>
