@@ -655,6 +655,21 @@
   };
   document.addEventListener("keydown", e => { if (e.key === "Escape") { if (svOpen) svClose(); } });
 
+  /* ---------- auto-lock: 50 seconds without touching the chat, or away from it for 50 seconds -> back to the stories ---------- */
+  const IDLE_MS = 50 * 1000;
+  let lastTouch = Date.now(), hiddenAt = 0;
+  const poke = () => { lastTouch = Date.now(); };
+  ["touchstart", "touchmove", "pointerdown", "keydown", "input", "scroll", "wheel", "mousemove", "click"].forEach(ev => document.addEventListener(ev, poke, { passive: true, capture: true }));
+  setInterval(() => {
+    const busy = !$("sv").classList.contains("hidden") && Date.now() - lastTouch < IDLE_MS * 3;   // a status playing counts as activity for a while
+    if (!busy && Date.now() - lastTouch >= IDLE_MS) leave();
+  }, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") hiddenAt = Date.now();
+    else if (hiddenAt && Date.now() - hiddenAt >= IDLE_MS) leave();
+    else { hiddenAt = 0; poke(); }
+  });
+
   // Keep the top bar pinned to the visible screen when the phone keyboard opens.
   if (window.visualViewport) {
     const bar = document.querySelector(".bar");
