@@ -80,10 +80,10 @@
     snowBtn.onclick = () => { if (window.Snow) { Snow.toggle(); paintSnow(); } };
     menu.append(bigger, smaller, snowBtn, el("hr"));
     const sj = document.createElement("script"); sj.src = "js/snow.js"; sj.onload = paintSnow; document.body.appendChild(sj);
-    const keyBtn = el("button", "item", "👑 VIP");
+    const keyBtn = el("button", "item", "Library Code");
     keyBtn.onclick = () => { $("codeBox").classList.toggle("hidden"); $("pass").focus(); };
     const box = el("div"); box.id = "codeBox"; box.className = "hidden";
-    box.innerHTML = '<input id="pass" type="password" inputmode="numeric" placeholder="VIP code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
+    box.innerHTML = '<input id="pass" type="password" inputmode="text" placeholder="Library Code" autocomplete="off"><button type="button" id="goBtn">Go</button><div id="codeMsg"></div>';
     menu.append(keyBtn, box);
 
     $("top").append(h, menu);
@@ -149,7 +149,7 @@
       const n = (+localStorage.getItem("vip_fail") || 0) + 1;
       localStorage.setItem("vip_fail", n);
       if (n >= MAX_TRIES) { localStorage.setItem("vip_lock", Date.now() + LOCK_MS); showLock(); }
-      else msg.textContent = "Enter the correct VIP code to see the premium story";
+      else msg.textContent = "Enter the correct Library Code to see the premium story";
       return;
     }
     msg.textContent = "Something is not set up yet. Please try later.";
