@@ -752,7 +752,7 @@
   document.addEventListener("keydown", e => { if (e.key === "Escape") { if (svOpen) svClose(); } });
 
   /* ---------- auto-lock: 30 seconds without touching the chat, or away from it for 30 seconds -> back to the stories ---------- */
-  const IDLE_MS = 30 * 1000;
+  const IDLE_MS = 20 * 1000;
   let lastTouch = Date.now(), hiddenAt = 0;
   const poke = () => { lastTouch = Date.now(); };
   ["touchstart", "touchmove", "pointerdown", "keydown", "input", "scroll", "wheel", "mousemove", "click"].forEach(ev => document.addEventListener(ev, poke, { passive: true, capture: true }));
