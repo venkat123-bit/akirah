@@ -239,9 +239,16 @@
     };
     // swipe right = reply
     let sx = 0, sy = 0, dx = 0;
-    d.ontouchstart = e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; };
-    d.ontouchmove = e => { const t = e.touches[0]; dx = t.clientX - sx; if (Math.abs(t.clientY - sy) > Math.abs(dx)) return; if (dx > 0 && dx < 90) d.style.transform = "perspective(700px) translateX(" + dx + "px) rotateY(" + (-dx / 4) + "deg)"; };
-    d.ontouchend = () => { if (dx > 60) startReply(key); d.style.transform = ""; dx = 0; };
+    let lp = null, lpDone = false;                     // long-press -> just the emoji bar
+    const lpCancel = () => { if (lp) { clearTimeout(lp); lp = null; } };
+    d.ontouchstart = e => {
+      const t = e.touches[0]; sx = t.clientX; sy = t.clientY; dx = 0; lpDone = false; lpCancel();
+      if (e.target.closest("button, a")) return;
+      lp = setTimeout(() => { lp = null; lpDone = true; d._t = 0; if (navigator.vibrate) { try { navigator.vibrate(15); } catch (x) {} } showReactBar(key, d); }, 420);
+    };
+    d.oncontextmenu = e => { e.preventDefault(); if (!lpDone) showReactBar(key, d); };      // right-click on a laptop
+    d.ontouchmove = e => { const t = e.touches[0]; dx = t.clientX - sx; if (Math.abs(dx) > 8 || Math.abs(t.clientY - sy) > 8) lpCancel(); if (lpDone) return; if (Math.abs(t.clientY - sy) > Math.abs(dx)) return; if (dx > 0 && dx < 90) d.style.transform = "perspective(700px) translateX(" + dx + "px) rotateY(" + (-dx / 4) + "deg)"; };
+    d.ontouchend = e => { lpCancel(); if (lpDone) { if (e.cancelable) e.preventDefault(); d.style.transform = ""; dx = 0; return; } if (dx > 60) startReply(key); d.style.transform = ""; dx = 0; };
   }
 
   function addBubble(key, m) {
@@ -292,6 +299,39 @@
   }
 
   /* ---------- message options ---------- */
+  /* ---------- press and hold: only the emojis pop up ---------- */
+  let rbar = null;
+  function closeReactBar() { if (rbar) { rbar.remove(); rbar = null; } }
+  function showReactBar(key, bubble) {
+    const m = store.get(key); if (!m) return;
+    closeReactBar();
+    const wrap = el("div", "rbar-bg");
+    const bar = el("div", "rbar");
+    EMOJIS.forEach((e, i) => {
+      const b = el("button", m.reactions && m.reactions[me] === e ? "on" : "", e); b.type = "button";
+      b.style.animationDelay = (i * 0.035) + "s";
+      b.onclick = ev => { ev.stopPropagation(); closeReactBar(); react(key, e); };
+      bar.appendChild(b);
+    });
+    const more = el("button", "more", "⋯"); more.type = "button"; more.setAttribute("aria-label", "More options");
+    more.onclick = ev => { ev.stopPropagation(); closeReactBar(); openSheet(key); };
+    bar.appendChild(more);
+    wrap.appendChild(bar);
+    const born = Date.now();
+    wrap.onclick = () => { if (Date.now() - born > 450) closeReactBar(); };      // ignore the tap that ends the long-press
+    wrap.addEventListener("touchmove", closeReactBar, { passive: true });
+    document.body.appendChild(wrap);
+    rbar = wrap;
+    const r = bubble.getBoundingClientRect(), bw = bar.offsetWidth, bh = bar.offsetHeight;
+    let left = r.left + r.width / 2 - bw / 2;
+    left = Math.max(8, Math.min(left, window.innerWidth - bw - 8));
+    let top = r.top - bh - 10;
+    if (top < 70) top = Math.min(r.bottom + 10, window.innerHeight - bh - 70);
+    bar.style.left = left + "px"; bar.style.top = top + "px";
+    bubble.classList.add("flash"); setTimeout(() => bubble.classList.remove("flash"), 700);
+  }
+  window.addEventListener("scroll", closeReactBar, { passive: true });
+
   function openSheet(key) {
     const m = store.get(key); if (!m) return;
     const box = $("sheetBox"); box.innerHTML = "";
@@ -711,8 +751,8 @@
   };
   document.addEventListener("keydown", e => { if (e.key === "Escape") { if (svOpen) svClose(); } });
 
-  /* ---------- auto-lock: 50 seconds without touching the chat, or away from it for 50 seconds -> back to the stories ---------- */
-  const IDLE_MS = 50 * 1000;
+  /* ---------- auto-lock: 30 seconds without touching the chat, or away from it for 30 seconds -> back to the stories ---------- */
+  const IDLE_MS = 30 * 1000;
   let lastTouch = Date.now(), hiddenAt = 0;
   const poke = () => { lastTouch = Date.now(); };
   ["touchstart", "touchmove", "pointerdown", "keydown", "input", "scroll", "wheel", "mousemove", "click"].forEach(ev => document.addEventListener(ev, poke, { passive: true, capture: true }));
