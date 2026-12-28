@@ -34,46 +34,13 @@
   })();
 </script>
 <link rel="stylesheet" href="css/chat.css">
+<script src="js/newyear.js"></script>
 </head>
 <body>
 
 <div id="viewer" class="hidden"><div id="viewerNote" class="hidden">👁 View once · it disappears when you close it</div><img id="viewerImg" alt=""></div>
 
 <div id="sheet" class="hidden"><div id="sheetBox"></div></div>
-
-<!-- status: viewer -->
-<div id="sv" class="hidden">
-  <div id="svBars"></div>
-  <div id="svHead">
-    <span id="svAv" class="avatar"></span>
-    <div class="who"><b id="svName"></b><small id="svTime"></small></div>
-    <button id="svClose" type="button" aria-label="Close">✕</button>
-  </div>
-  <div id="svStage"></div>
-  <div id="svTapL"></div><div id="svTapR"></div>
-  <div id="svFoot" class="hidden">
-    <button id="svViewsBtn" type="button">👁 <span id="svCount">0</span></button>
-    <button id="svDel" type="button">🗑️</button>
-  </div>
-  <div id="svViews" class="hidden"><div id="svViewsBox"></div></div>
-</div>
-
-<!-- status: create -->
-<div id="sc" class="hidden">
-  <div id="scBox">
-    <textarea id="scText" maxlength="180" placeholder="Type a status"></textarea>
-    <img id="scImg" class="hidden" alt="">
-  </div>
-  <div id="scTop">
-    <button id="scCancel" type="button" aria-label="Cancel">✕</button>
-    <div>
-      <button id="scBg" type="button" aria-label="Change colour">🎨</button>
-      <button id="scPhoto" type="button" aria-label="Add photo">📷</button>
-      <input id="scFile" type="file" accept="image/*" class="hidden">
-    </div>
-  </div>
-  <div id="scBottom"><span>Visible for 24 hours</span><button id="scPost" type="button">Post ➤</button></div>
-</div>
 
 <div id="nameOverlay" class="hidden">
   <div class="card">
@@ -93,7 +60,6 @@
     </button>
     <div id="status" aria-live="polite"></div>
     <button id="hideBtn" type="button" aria-label="Close">✕</button>
-    <div id="stories" aria-label="Status"></div>
   </header>
 
   <main id="messages"></main>
