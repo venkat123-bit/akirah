@@ -75,7 +75,7 @@
     try { Promise.race([myPres.update({ n: myNameEnc, online: false, typing: false, last: firebase.database.ServerValue.TIMESTAMP }), new Promise(r => setTimeout(r, 900))]).then(go, go); } catch (e) { go(); }
   };
   $("hideBtn").onclick = leave;
-  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("nameOverlay").classList.contains("hidden") && $("sv").classList.contains("hidden") && $("sc").classList.contains("hidden")) leave(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && $("nameOverlay").classList.contains("hidden")) leave(); });
 
   /* ---------- name ---------- */
   function paintName() { $("nameText").textContent = myName; $("meAvatar").textContent = (myName[0] || "?").toUpperCase(); }
@@ -580,185 +580,13 @@
   };
 
 
-  /* ---------- status (disappears after 24 hours) ---------- */
-  const DAY = 24 * 60 * 60 * 1000, SHOW_MS = 5000;
-  const BGS = ["#128c7e", "#7b2ff7", "#e5405e", "#2b6cb0", "#d97706", "#0f766e", "#334155", "#be185d"];
-  let statuses = {};
-  const live = () => Object.keys(statuses).map(k => Object.assign({ key: k }, statuses[k])).filter(x => Date.now() - x.time < DAY).sort((a, b) => a.time - b.time);
-  const grouped = () => { const g = {}; live().forEach(x => (g[x.name] = g[x.name] || []).push(x)); return g; };
-  const viewed = x => !!(x.views && (x.views[me] || x.views[oldMe]));
-
-  function paintStories() {
-    const box = $("stories"); box.innerHTML = "";
-    const g = grouped();
-    const mine = (g[me] || []).concat(legacy !== me ? (g[legacy] || []) : [], oldMe !== me && oldMe !== legacy ? (g[oldMe] || []) : []).sort((a, b) => a.time - b.time);
-    const mk = (label, ring, faceTxt, faceBg, onTap) => {
-      const b = el("button", "st"); b.type = "button";
-      const r = el("div", "ring " + ring), f = el("div", "face", faceTxt);
-      f.style.background = faceBg; r.appendChild(f); b.appendChild(r);
-      b.appendChild(el("span", "lbl", label)); b.onclick = onTap; return b;
-    };
-    const myLast = mine[mine.length - 1];
-    const me1 = mk("My status", mine.length ? "mine" : "none", (myName[0] || "?").toUpperCase(), "linear-gradient(135deg,#1fa1a1,#2a6fd6)", () => mine.length ? openStatus("__mine") : openCompose());
-    if (myLast && myLast.image) { const f = me1.querySelector(".face"); f.textContent = ""; f.style.background = "url(" + myLast.image + ") center/cover"; }
-    const plus = el("span", "plus", "+"); plus.onclick = e => { e.stopPropagation(); openCompose(); }; me1.appendChild(plus);
-    box.appendChild(me1);
-    Object.keys(g).filter(k => !isMeId(k))
-      .sort((a, b) => g[b][g[b].length - 1].time - g[a][g[a].length - 1].time)
-      .forEach(k => {
-        const list = g[k], last = list[list.length - 1], nm = last.user || "Friend";
-        const b = mk(nm, list.every(viewed) ? "seen" : "new", nm[0].toUpperCase(), colorFor(nm), () => openStatus(k));
-        if (last.image) { const f = b.querySelector(".face"); f.textContent = ""; f.style.background = "url(" + last.image + ") center/cover"; }
-        box.appendChild(b);
-      });
-    keepBarHeight();
-  }
-  function keepBarHeight() {
-    const bar = document.querySelector(".bar");
-    document.documentElement.style.setProperty("--bartop", bar.offsetHeight + "px");
-  }
-  if (window.ResizeObserver) new ResizeObserver(keepBarHeight).observe(document.querySelector(".bar"));
-
-  async function decStatuses(all) {
-    const out = {};
-    for (const k of Object.keys(all)) {
-      const v = all[k] || {}, o = Object.assign({}, v);
-      if (v.c) { const p = await dec1(v.c); delete o.c; if (p) Object.assign(o, p); else { o.text = "🔒"; o.user = "?"; } }
-      if (v.views) {
-        const vs = {};
-        for (const id of Object.keys(v.views)) {
-          const w = v.views[id] || {}; let u = w.u;
-          if (w.c) { const x = await dec1(w.c); u = x && x.u; }
-          vs[id] = { t: w.t, u };
-        }
-        o.views = vs;
-      }
-      out[k] = o;
-    }
-    return out;
-  }
-  let schain = Promise.resolve();
-  db.ref("status").on("value", s => {
-    const raw = s.val() || {};
-    // clean up anything older than 24 hours
-    Object.keys(raw).forEach(k => { if (Date.now() - ((raw[k] || {}).time || 0) >= DAY) db.ref("status/" + k).remove(); });
-    schain = schain.then(async () => { statuses = await decStatuses(raw); paintStories(); if (svOpen) svRefreshFoot(); }).catch(e => console.error(e));
-  });
-  setInterval(paintStories, 60000);
-
-  /* --- viewer --- */
-  let svOpen = false, svList = [], svIdx = 0, svTimer = null, svOwner = null;
-  function openStatus(owner) {
-    const gg = grouped(); svList = owner === "__mine" ? (gg[me] || []).concat(legacy !== me ? (gg[legacy] || []) : [], oldMe !== me && oldMe !== legacy ? (gg[oldMe] || []) : []).sort((a, b) => a.time - b.time) : (gg[owner] || []); if (!svList.length) return;
-    svOwner = owner; svOpen = true;
-    // start at the first one I haven't seen
-    svIdx = owner === "__mine" ? 0 : Math.max(0, svList.findIndex(x => !viewed(x)));
-    $("sv").classList.remove("hidden");
-    svShow();
-  }
-  function svClose() { svOpen = false; clearTimeout(svTimer); $("sv").classList.add("hidden"); $("svViews").classList.add("hidden"); $("svStage").innerHTML = ""; }
-  function svShow() {
-    clearTimeout(svTimer);
-    const x = svList[svIdx]; if (!x) return svClose();
-    const bars = $("svBars"); bars.innerHTML = "";
-    svList.forEach((_, i) => { const t = el("i"); t.appendChild(el("b")); if (i < svIdx) t.className = "done"; bars.appendChild(t); });
-    const cur = bars.children[svIdx]; void cur.offsetWidth; cur.style.setProperty("--dur", SHOW_MS + "ms"); cur.className = "run";
-    const nm = x.user || "Friend";
-    $("svName").textContent = isMeId(x.name) ? "My status" : nm;
-    $("svTime").textContent = fmtTime(x.time);
-    const av = $("svAv"); av.textContent = nm[0].toUpperCase(); av.style.background = colorFor(nm);
-    const st = $("svStage"); st.innerHTML = "";
-    if (x.image) {
-      st.style.background = "#000";
-      const im = el("img"); im.src = x.image; st.appendChild(im);
-      if (x.text) st.appendChild(el("div", "cap", x.text));
-    } else {
-      st.style.background = x.bg || BGS[0];
-      st.appendChild(el("div", "txt", x.text || ""));
-    }
-    svRefreshFoot();
-    if (!isMeId(x.name) && !viewed(x)) { const vt = Date.now(); Secure.enc({ u: myName || "Friend" }).then(c => db.ref("status/" + x.key + "/views/" + me).set({ t: vt, c })); }
-    svTimer = setTimeout(svNext, SHOW_MS);
-  }
-  function svNext() { if (svIdx < svList.length - 1) { svIdx++; svShow(); } else svClose(); }
-  function svPrev() { if (svIdx > 0) svIdx--; svShow(); }
-  function svRefreshFoot() {
-    const x = svList[svIdx]; const foot = $("svFoot");
-    if (!x || !isMeId(x.name)) { foot.classList.add("hidden"); return; }
-    const fresh = statuses[x.key]; if (fresh) x.views = fresh.views;
-    foot.classList.remove("hidden");
-    $("svCount").textContent = x.views ? Object.keys(x.views).length : 0;
-  }
-  $("svClose").onclick = svClose;
-  $("svTapR").onclick = svNext;
-  $("svTapL").onclick = svPrev;
-  $("svViewsBtn").onclick = () => {
-    const x = svList[svIdx]; clearTimeout(svTimer);
-    const box = $("svViewsBox"); box.innerHTML = "";
-    const v = x.views ? Object.values(x.views).sort((a, b) => b.t - a.t) : [];
-    box.appendChild(el("h4", "", v.length ? "Seen by " + v.length : "No views yet"));
-    v.forEach(i => { const r = el("div", "v"); r.appendChild(el("span", "", i.u || "Friend")); r.appendChild(el("small", "", fmtTime(i.t))); box.appendChild(r); });
-    $("svViews").classList.remove("hidden");
-  };
-  $("svViews").onclick = () => { $("svViews").classList.add("hidden"); svTimer = setTimeout(svNext, SHOW_MS); };
-  $("svDel").onclick = () => {
-    clearTimeout(svTimer);
-    if (!confirm("Delete this status?")) { svTimer = setTimeout(svNext, SHOW_MS); return; }
-    const x = svList[svIdx]; db.ref("status/" + x.key).remove();
-    svList.splice(svIdx, 1);
-    if (!svList.length) svClose(); else { if (svIdx >= svList.length) svIdx = svList.length - 1; svShow(); }
-  };
-
-  /* --- create --- */
-  let scBg = 0, scImage = null;
-  function scPaint() {
-    $("scBox").style.background = scImage ? "#000" : BGS[scBg];
-    $("scBox").classList.toggle("photo", !!scImage);
-    $("scImg").classList.toggle("hidden", !scImage);
-    if (scImage) $("scImg").src = scImage;
-    $("scText").placeholder = scImage ? "Add a caption" : "Type a status";
-    $("scBg").classList.toggle("hidden", !!scImage);
-  }
-  function openCompose() { scBg = Math.floor(Math.random() * BGS.length); scImage = null; $("scText").value = ""; scPaint(); $("sc").classList.remove("hidden"); setTimeout(() => $("scText").focus(), 50); }
-  function closeCompose() { $("sc").classList.add("hidden"); }
-  $("scCancel").onclick = closeCompose;
-  $("scBg").onclick = () => { scBg = (scBg + 1) % BGS.length; scPaint(); };
-  $("scPhoto").onclick = () => $("scFile").click();
-  $("scFile").onchange = function () {
-    const f = this.files[0]; if (!f) return;
-    const r = new FileReader();
-    r.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const sc = Math.min(1, 720 / Math.max(img.width, img.height));
-        const c = document.createElement("canvas"); c.width = Math.round(img.width * sc); c.height = Math.round(img.height * sc);
-        c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
-        scImage = c.toDataURL("image/jpeg", 0.7); scPaint();
-      };
-      img.src = r.result;
-    };
-    r.readAsDataURL(f); this.value = "";
-  };
-  $("scPost").onclick = async () => {
-    const text = $("scText").value.trim();
-    if (!text && !scImage) return;
-    const d = { user: myName || "Friend" };
-    if (text) d.text = text;
-    if (scImage) d.image = scImage; else d.bg = BGS[scBg];
-    const t = Date.now();
-    closeCompose();
-    db.ref("status").push({ name: me, time: t, c: await Secure.enc(d) });
-  };
-  document.addEventListener("keydown", e => { if (e.key === "Escape") { if (svOpen) svClose(); } });
-
   /* ---------- auto-lock: 30 seconds without touching the chat, or away from it for 30 seconds -> back to the stories ---------- */
-  const IDLE_MS = 20 * 1000;
+  const IDLE_MS = 30 * 1000;
   let lastTouch = Date.now(), hiddenAt = 0;
   const poke = () => { lastTouch = Date.now(); };
   ["touchstart", "touchmove", "pointerdown", "keydown", "input", "scroll", "wheel", "mousemove", "click"].forEach(ev => document.addEventListener(ev, poke, { passive: true, capture: true }));
   setInterval(() => {
-    const busy = !$("sv").classList.contains("hidden") && Date.now() - lastTouch < IDLE_MS * 3;   // a status playing counts as activity for a while
-    if (!busy && Date.now() - lastTouch >= IDLE_MS) leave();
+    if (Date.now() - lastTouch >= IDLE_MS) leave();
   }, 5000);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") hiddenAt = Date.now();
