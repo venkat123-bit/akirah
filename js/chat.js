@@ -450,9 +450,10 @@
   // everyone except me: people who have been online and/or sent messages (devices merged by name)
   function people() {
     const map = {}, mineName = (myName || "").trim().toLowerCase();
+    let allowSame = false;                                                // same name on ANOTHER device (e.g. testing with the friend's name)
     const put = (name, o, fromPresence) => {
       name = (name || "").trim(); if (!name) return;
-      const k = name.toLowerCase(); if (k === mineName) return;          // that's me on another device
+      const k = name.toLowerCase(); if (k === mineName && !allowSame) return;
       const p = map[k] || (map[k] = { name: name, online: false, typing: false, last: 0, seen: false });
       const on = o.online && (!fromPresence || fresh(o));
       if (on) p.online = true;
@@ -461,13 +462,20 @@
       if (fromPresence) p.seen = true;
     };
     Object.keys(others).forEach(id => {
-      if (isMeId(id)) return;
+      if (id === legacy || id === oldMe) return;
+      if (id === me) {                                                    // my own name on other devices
+        const dv = others[id] || {};
+        Object.keys(dv).forEach(dk => { if (dk === legacy) return; const d = dv[dk]; if (d && typeof d === "object") { allowSame = true; put(d.name, d, true); allowSame = false; } });
+        return;
+      }
       const v = others[id] || {};
       const nested = v.online === undefined && v.last === undefined && v.name === undefined;
       (nested ? Object.values(v) : [v]).forEach(d => { if (d && typeof d === "object") put(d.name, d, true); });
     });
     store.forEach(m => { if (!isMine(m)) put(m.user, { last: m.time }, false); });
     let list = Object.keys(map).map(k => map[k]);
+    // my own name on another device only counts when nobody else is known
+    if (list.some(p => p.name.toLowerCase() !== mineName && p.name.toLowerCase() !== "friend")) list = list.filter(p => p.name.toLowerCase() !== mineName);
     // an unnamed placeholder is only shown when nobody else is known
     const named = list.filter(p => p.name.toLowerCase() !== "friend");
     if (named.length) list = named;
